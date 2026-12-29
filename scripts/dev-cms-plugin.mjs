@@ -53,15 +53,30 @@ function sanitizeUrl(raw) {
   return '';
 }
 
-function saveDataImage(dataUrl, baseName, targetDir, publicPrefix) {
+async function saveDataImage(dataUrl, baseName, targetDir, publicPrefix) {
   if (typeof dataUrl !== 'string') return null;
   const match = dataUrl.match(/^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,([A-Za-z0-9+/=]+)$/);
   if (!match) return null;
-  const ext = ALLOWED_IMG_EXT[match[1]];
+  const mime = match[1];
+  const ext = ALLOWED_IMG_EXT[mime];
   if (!ext) return null;
   const buf = Buffer.from(match[2], 'base64');
   if (buf.length === 0 || buf.length > 6 * 1024 * 1024) return null;
   fs.mkdirSync(targetDir, { recursive: true });
+  if (mime !== 'image/gif') {
+    try {
+      const { default: sharp } = await import('sharp');
+      const fileName = `${baseName}.webp`;
+      await sharp(buf)
+        .rotate()
+        .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 82, effort: 5 })
+        .toFile(path.join(targetDir, fileName));
+      return `${publicPrefix}/${fileName}`;
+    } catch {
+      // Fall back to raw write if sharp is unavailable
+    }
+  }
   const fileName = `${baseName}.${ext}`;
   fs.writeFileSync(path.join(targetDir, fileName), buf);
   return `${publicPrefix}/${fileName}`;
@@ -190,11 +205,11 @@ export function localCmsPlugin() {
               : current.coverArt || '/images/desk-collage.svg';
 
           if (payload.avatarDataUrl) {
-            const saved = saveDataImage(payload.avatarDataUrl, 'custom-avatar', publicImagesDir, '/images');
+            const saved = await saveDataImage(payload.avatarDataUrl, 'custom-avatar', publicImagesDir, '/images');
             if (saved) avatarPath = saved;
           }
           if (payload.coverDataUrl) {
-            const saved = saveDataImage(payload.coverDataUrl, 'custom-cover', publicImagesDir, '/images');
+            const saved = await saveDataImage(payload.coverDataUrl, 'custom-cover', publicImagesDir, '/images');
             if (saved) coverPath = saved;
           }
 
@@ -257,7 +272,7 @@ export function localCmsPlugin() {
         const payload = await readJsonBody(req, res);
         if (!payload) return;
         const prefix = String(payload.prefix || 'img').replace(/[^a-z0-9-]+/gi, '').slice(0, 20) || 'img';
-        const url = saveDataImage(payload.dataUrl, `${prefix}-${Date.now()}`, uploadsDir, '/images/uploads');
+        const url = await saveDataImage(payload.dataUrl, `${prefix}-${Date.now()}`, uploadsDir, '/images/uploads');
         if (!url) return sendJson(res, 400, { ok: false, error: '不支持的图片格式或文件过大' });
         sendJson(res, 200, { ok: true, url });
       });
@@ -505,9 +520,11 @@ export function localCmsPlugin() {
             const url = sanitizeUrl(it?.url);
             if (!url) return null;
             const dateRaw = String(it?.date || '').trim();
+            const thumbUrl = sanitizeUrl(it?.thumbUrl);
             return {
               id: sanitizeSlug(it?.id, `photo-${idx + 1}`),
               url,
+              ...(thumbUrl ? { thumbUrl } : {}),
               title: String(it?.title || '').trim().slice(0, 60),
               caption: String(it?.caption || '').trim().slice(0, 200),
               date: /^\d{4}-\d{2}-\d{2}$/.test(dateRaw) ? dateRaw : new Date().toISOString().slice(0, 10),

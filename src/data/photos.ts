@@ -3,6 +3,7 @@ import photosData from './photos.json';
 export interface PhotoItem {
   id: string;
   url: string;
+  thumbUrl?: string;
   title: string;
   caption: string;
   date: string;

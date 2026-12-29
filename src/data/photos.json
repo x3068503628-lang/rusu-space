@@ -1,52 +1,57 @@
 [
   {
     "id": "photo-1798548572507",
-    "url": "/images/uploads/photo-1798548559740.jpg",
+    "url": "/images/uploads/photo-1798548559740.webp",
     "title": "动漫女主",
     "caption": "",
     "date": "2026-12-29",
     "location": "",
     "category": "日常",
-    "featured": true
+    "featured": true,
+    "thumbUrl": "/images/uploads/photo-1798548559740-thumb.webp"
   },
   {
     "id": "photo-1798548411024-3",
-    "url": "/images/uploads/photo-1798548411020.png",
+    "url": "/images/uploads/photo-1798548411020.webp",
     "title": "【哲风壁纸】二次元-冬日",
     "caption": "",
     "date": "2026-12-29",
     "location": "",
     "category": "日常",
-    "featured": true
+    "featured": true,
+    "thumbUrl": "/images/uploads/photo-1798548411020-thumb.webp"
   },
   {
     "id": "photo-1798548410971-2",
-    "url": "/images/uploads/photo-1798548410956.png",
+    "url": "/images/uploads/photo-1798548410956.webp",
     "title": "【哲风壁纸】东京-动漫大屏-城市",
     "caption": "",
     "date": "2026-12-29",
     "location": "",
     "category": "日常",
-    "featured": true
+    "featured": true,
+    "thumbUrl": "/images/uploads/photo-1798548410956-thumb.webp"
   },
   {
     "id": "photo-1798548410816-0",
-    "url": "/images/uploads/photo-1798548410784.png",
+    "url": "/images/uploads/photo-1798548410784.webp",
     "title": "【哲风壁纸】JLT4n-动漫女孩",
     "caption": "",
     "date": "2026-12-29",
     "location": "",
     "category": "日常",
-    "featured": true
+    "featured": true,
+    "thumbUrl": "/images/uploads/photo-1798548410784-thumb.webp"
   },
   {
     "id": "photo-1798547688738",
-    "url": "/images/uploads/photo-1798547672271.jpg",
+    "url": "/images/uploads/photo-1798547672271.webp",
     "title": "你的名字",
     "caption": "",
     "date": "2026-12-29",
     "location": "",
     "category": "日常",
-    "featured": true
+    "featured": true,
+    "thumbUrl": "/images/uploads/photo-1798547672271-thumb.webp"
   }
 ]

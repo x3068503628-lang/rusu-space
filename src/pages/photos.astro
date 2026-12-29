@@ -97,7 +97,7 @@ const today = new Date().toISOString().slice(0, 10);
                     aria-label={`查看大图：${photo.title || '照片'}`}
                   >
                     <div class="polaroid-img-wrap">
-                      <img src={withBase(photo.url)} alt={photo.title || '照片'} loading="lazy" draggable="false" />
+                      <img src={withBase(photo.thumbUrl || photo.url)} alt={photo.title || '照片'} loading={idx < 6 ? 'eager' : 'lazy'} decoding="async" draggable="false" />
                     </div>
                     <div class="polaroid-meta">
                       {photo.title && <h2 class="polaroid-title">{photo.title}</h2>}

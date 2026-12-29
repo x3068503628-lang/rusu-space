@@ -38,7 +38,7 @@ const isDev = import.meta.env.DEV;
       <aside class="bento-card nav-card reveal" aria-label="站点导航">
         <a href={withBase('/about')} class="nav-card-profile" title={`关于 ${nickname}`}>
           <div class="nav-card-avatar">
-            <img src={withBase(design.avatar)} alt={nickname} data-bind-avatar />
+            <img src={withBase(design.avatar)} alt={nickname} decoding="async" data-bind-avatar />
           </div>
           <div class="nav-card-brand" data-bind-nickname>{nickname}</div>
         </a>
@@ -119,7 +119,7 @@ const isDev = import.meta.env.DEV;
           <div class="polaroid-stack" aria-label="精选照片预览">
             {featuredPhotos.map((photo, idx) => (
               <figure class={`mini-polaroid mp-${idx}`} data-count={featuredPhotos.length}>
-                <img src={withBase(photo.url)} alt={photo.title || '照片'} loading="lazy" />
+                <img src={withBase(photo.thumbUrl || photo.url)} alt={photo.title || '照片'} decoding="async" fetchpriority="high" />
               </figure>
             ))}
           </div>
@@ -134,7 +134,7 @@ const isDev = import.meta.env.DEV;
 
       <section class="bento-card hero-bento-card reveal" style="animation-delay: 0.08s">
         <a href={withBase('/about')} class="hero-bento-avatar" title={`关于 ${nickname}`}>
-          <img src={withBase(design.avatar)} alt={`${nickname} 头像`} data-bind-avatar />
+          <img src={withBase(design.avatar)} alt={`${nickname} 头像`} decoding="async" fetchpriority="high" data-bind-avatar />
         </a>
         <h1 class="hero-bento-greeting">
           <span id="time-greeting">Good Afternoon</span><br />
