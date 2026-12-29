@@ -1,0 +1,267 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SHARE_ITEMS } from '../data/share';
+
+const isDev = import.meta.env.DEV;
+const categories = ['全部', ...Array.from(new Set(SHARE_ITEMS.map((item) => item.category)))];
+const shareJson = JSON.stringify(SHARE_ITEMS);
+---
+
+<BaseLayout title="推荐分享" description="推荐分享。">
+  {
+    isDev && (
+      <Fragment slot="actions">
+        <button type="button" id="btn-share-edit" class="floating-pill-btn">编辑</button>
+      </Fragment>
+    )
+  }
+
+  <div class="page-shell">
+    <header class="subpage-hero reveal">
+      <span class="eyebrow">Share</span>
+      <h1>推荐分享</h1>
+    </header>
+
+    {
+      isDev && (
+        <div id="share-edit-bar" class="cms-toolbar-bar" hidden>
+          <button type="button" id="btn-share-add" class="btn btn-primary">+ 添加分享</button>
+        </div>
+      )
+    }
+
+    {
+      SHARE_ITEMS.length === 0 ? (
+        <div class="bento-card minimal-empty-card reveal">
+          <div class="empty-dot" aria-hidden="true"></div>
+          <h2>暂无分享</h2>
+          {isDev ? (
+            <button type="button" id="btn-share-add-empty" class="btn btn-primary" style="margin-top:1.15rem;">
+              + 添加第一条推荐
+            </button>
+          ) : (
+            <p>这里还没有推荐内容。</p>
+          )}
+        </div>
+      ) : (
+        <>
+          <div class="controls-row">
+            <div class="pill-filters" role="tablist" aria-label="推荐分类筛选">
+              {
+                categories.map((cat, idx) => (
+                  <button
+                    type="button"
+                    class:list={['filter-btn', idx === 0 && 'is-active']}
+                    data-share-filter={cat}
+                    role="tab"
+                    aria-selected={idx === 0 ? 'true' : 'false'}
+                  >
+                    {cat}
+                  </button>
+                ))
+              }
+            </div>
+
+            <label class="search-box">
+              <span class="sr-only">搜索推荐</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="M20 20l-3.5-3.5"></path>
+              </svg>
+              <input type="search" id="share-search" class="search-input" placeholder="搜索…" autocomplete="off" />
+            </label>
+          </div>
+
+          <div class="resource-grid" id="share-grid">
+            {
+              SHARE_ITEMS.map((item, idx) => {
+                const hay = `${item.title} ${item.category} ${item.description} ${item.note}`.toLowerCase();
+                return (
+                  <div class="card-editable-wrap" data-category={item.category} data-search={hay}>
+                    {isDev && (
+                      <div class="card-edit-bar" data-share-edit-only hidden>
+                        <button type="button" class="card-mini-btn" data-edit-share={idx}>编辑</button>
+                        <button type="button" class="card-mini-btn is-danger" data-del-share={idx}>删除</button>
+                      </div>
+                    )}
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="bento-card bento-card--interactive resource-card"
+                      style="flex:1;"
+                    >
+                      <div class="resource-head">
+                        <span class="badge-monogram" data-tone={item.accentTone}>{item.iconText}</span>
+                        <div style="min-width:0;flex:1;">
+                          <h2 class="resource-title">{item.title}</h2>
+                          <div class="resource-url">{item.category}{item.note ? ` · ${item.note}` : ''}</div>
+                        </div>
+                      </div>
+                      <p class="resource-desc">{item.description}</p>
+                      <div class="resource-foot">
+                        <span>{item.note || item.category}</span>
+                        <span style="color:var(--accent);">↗</span>
+                      </div>
+                    </a>
+                  </div>
+                );
+              })
+            }
+          </div>
+
+          <div id="share-empty" class="bento-card empty-state" hidden>没有找到匹配内容</div>
+        </>
+      )
+    }
+  </div>
+
+  {
+    isDev && (
+      <div id="share-modal" class="cms-modal-backdrop" hidden>
+        <div class="cms-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+          <div class="cms-modal-head">
+            <h2 id="share-modal-title">添加推荐</h2>
+            <button type="button" class="ds-close" id="share-modal-close" aria-label="关闭">×</button>
+          </div>
+          <div class="cms-modal-body">
+            <div class="cms-form-grid2">
+              <label class="ds-field"><span>名称 *</span><input id="sf-title" class="ds-input" /></label>
+              <label class="ds-field"><span>分类</span><input id="sf-cat" class="ds-input" placeholder="好书推荐 / 效率工具" /></label>
+            </div>
+            <label class="ds-field"><span>链接（URL）</span><input id="sf-url" type="url" class="ds-input" placeholder="https://..." /></label>
+            <div class="cms-form-grid2">
+              <label class="ds-field"><span>角标字（1-2 字）</span><input id="sf-icon" class="ds-input" maxlength="2" placeholder="书" /></label>
+              <label class="ds-field">
+                <span>角标色系</span>
+                <select id="sf-tone" class="ds-input">
+                  <option value="terracotta">陶土橘</option>
+                  <option value="sage">鼠尾草绿</option>
+                  <option value="amber">暖琥珀</option>
+                  <option value="espresso">深咖灰</option>
+                </select>
+              </label>
+            </div>
+            <label class="ds-field"><span>短备注（可选）</span><input id="sf-note" class="ds-input" placeholder="例如：常翻常新" /></label>
+            <label class="ds-field"><span>推荐理由</span><textarea id="sf-desc" class="ds-input" rows="3"></textarea></label>
+          </div>
+          <div class="cms-modal-foot">
+            <button type="button" class="ds-btn" id="share-modal-cancel" style="padding:0 16px;">取消</button>
+            <button type="button" class="ds-btn ds-btn-primary" id="share-modal-save" style="padding:0 18px;">保存</button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  <script is:inline define:vars={{ shareJson }}>
+    (() => {
+      const buttons = document.querySelectorAll('[data-share-filter]');
+      const input = document.getElementById('share-search');
+      const cards = document.querySelectorAll('#share-grid .card-editable-wrap');
+      const emptyEl = document.getElementById('share-empty');
+      let activeCat = '全部';
+      function apply() {
+        const kw = (input ? input.value : '').trim().toLowerCase();
+        let visible = 0;
+        cards.forEach((card) => {
+          const matchCat = activeCat === '全部' || card.getAttribute('data-category') === activeCat;
+          const matchKw = !kw || (card.getAttribute('data-search') || '').includes(kw);
+          const show = matchCat && matchKw;
+          card.hidden = !show;
+          if (show) visible += 1;
+        });
+        if (emptyEl) emptyEl.hidden = visible !== 0;
+      }
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCat = btn.getAttribute('data-share-filter') || '全部';
+          buttons.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-selected', String(active));
+          });
+          apply();
+        });
+      });
+      if (input) input.addEventListener('input', apply);
+
+      // Dev CMS
+      const modal = document.getElementById('share-modal');
+      if (!modal) return;
+      let items = JSON.parse(shareJson || '[]');
+      let editing = false;
+      let editIdx = -1;
+
+      const openModal = (idx) => {
+        editIdx = idx;
+        const item = idx >= 0 ? items[idx] : null;
+        document.getElementById('share-modal-title').textContent = item ? '编辑推荐' : '添加推荐';
+        document.getElementById('sf-title').value = item ? item.title : '';
+        document.getElementById('sf-cat').value = item ? item.category : '效率工具';
+        document.getElementById('sf-url').value = item ? item.url : '';
+        document.getElementById('sf-icon').value = item ? item.iconText : '';
+        document.getElementById('sf-tone').value = item ? item.accentTone : 'terracotta';
+        document.getElementById('sf-note').value = item ? item.note : '';
+        document.getElementById('sf-desc').value = item ? item.description : '';
+        modal.hidden = false;
+      };
+      const closeModal = () => { modal.hidden = true; };
+
+      const editBtn = document.getElementById('btn-share-edit');
+      const editBar = document.getElementById('share-edit-bar');
+      editBtn?.addEventListener('click', () => {
+        editing = !editing;
+        editBtn.textContent = editing ? '完成' : '编辑';
+        if (editBar) editBar.hidden = !editing;
+        document.querySelectorAll('[data-share-edit-only]').forEach((el) => { el.hidden = !editing; });
+      });
+
+      document.getElementById('btn-share-add')?.addEventListener('click', () => openModal(-1));
+      document.getElementById('btn-share-add-empty')?.addEventListener('click', () => openModal(-1));
+      document.getElementById('share-modal-close')?.addEventListener('click', closeModal);
+      document.getElementById('share-modal-cancel')?.addEventListener('click', closeModal);
+
+      const persist = async () => {
+        const res = await fetch('/__api/save-share', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items }),
+        });
+        if (res.ok) window.location.reload();
+        else window.showToast?.('保存失败');
+      };
+
+      document.addEventListener('click', (e) => {
+        const eb = e.target.closest('[data-edit-share]');
+        if (eb) return openModal(Number(eb.getAttribute('data-edit-share')));
+        const db = e.target.closest('[data-del-share]');
+        if (db) {
+          if (!window.confirm('确定删除这条推荐吗？')) return;
+          items.splice(Number(db.getAttribute('data-del-share')), 1);
+          persist();
+        }
+      });
+
+      document.getElementById('share-modal-save')?.addEventListener('click', () => {
+        const title = document.getElementById('sf-title').value.trim();
+        if (!title) return window.showToast?.('请填写名称');
+        const next = {
+          id: editIdx >= 0 ? items[editIdx].id : `share-${Date.now()}`,
+          title,
+          category: document.getElementById('sf-cat').value.trim() || '效率工具',
+          url: document.getElementById('sf-url').value.trim() || '#',
+          iconText: document.getElementById('sf-icon').value.trim() || title.slice(0, 1),
+          accentTone: document.getElementById('sf-tone').value,
+          note: document.getElementById('sf-note').value.trim(),
+          description: document.getElementById('sf-desc').value.trim(),
+          views: editIdx >= 0 ? items[editIdx].views || 0 : 0,
+          marks: editIdx >= 0 ? items[editIdx].marks || 0 : 0,
+        };
+        if (editIdx >= 0) items[editIdx] = next;
+        else items.unshift(next);
+        persist();
+      });
+    })();
+  </script>
+</BaseLayout>

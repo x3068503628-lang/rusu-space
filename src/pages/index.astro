@@ -1,0 +1,566 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import NavIcon from '../components/NavIcon.astro';
+import { SITE } from '../data/site';
+import { SHARE_ITEMS } from '../data/share';
+import { PHOTOS } from '../data/photos';
+import design from '../data/design.json';
+import { withBase } from '../utils/url';
+
+const featuredPhotos = [
+  ...PHOTOS.filter((p) => p.featured),
+  ...PHOTOS.filter((p) => !p.featured),
+].slice(0, 3);
+
+const posts = (await getCollection('blog'))
+  .filter((post) => !post.data.draft)
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+
+const latestPost = posts[0];
+const latestDate = latestPost
+  ? `${latestPost.data.pubDate.getFullYear()}/${latestPost.data.pubDate.getMonth() + 1}/${latestPost.data.pubDate.getDate()}`
+  : '';
+const hasShare = SHARE_ITEMS.length > 0;
+const firstShare = hasShare ? SHARE_ITEMS[0] : null;
+const sharePayload = JSON.stringify(SHARE_ITEMS);
+const w = design.widgets;
+const nickname = design.nickname || SITE.author;
+const socials = design.socials ?? { github: '', bilibili: '', xiaohongshu: '', douyin: '', weibo: '', email: '', wechat: '' };
+const hasAnySocial = Object.values(socials).some((v) => Boolean(String(v || '').trim()));
+const isDev = import.meta.env.DEV;
+---
+
+<BaseLayout isHome={true}>
+  <section class="bento-desk" aria-label={`${nickname} 桌面主页`}>
+    <!-- ========== LEFT COLUMN ========== -->
+    <div class="desk-col-left">
+      <aside class="bento-card nav-card reveal" aria-label="站点导航">
+        <a href={withBase('/about')} class="nav-card-profile" title={`关于 ${nickname}`}>
+          <div class="nav-card-avatar">
+            <img src={withBase(design.avatar)} alt={nickname} data-bind-avatar />
+          </div>
+          <div class="nav-card-brand" data-bind-nickname>{nickname}</div>
+        </a>
+
+        <div class="nav-card-label">GENERAL</div>
+        <nav class="nav-card-list">
+          {
+            SITE.nav.map((item, idx) => (
+              <a
+                href={withBase(item.href)}
+                class:list={['nav-card-item', idx === 0 && 'is-home-highlight']}
+              >
+                <span class="nav-item-icon">
+                  <NavIcon name={item.icon} size={17} />
+                </span>
+                <span>{item.label}</span>
+              </a>
+            ))
+          }
+        </nav>
+      </aside>
+
+      {
+        latestPost ? (
+          <a
+            href={withBase(`/blog/${latestPost.id}`)}
+            class="bento-card bento-card--interactive mini-post-card reveal"
+            style="animation-delay: 0.06s"
+            data-widget="latestPost"
+            hidden={!w.latestPost}
+          >
+            <div class="mini-card-label">
+              <span>最新文章</span>
+              <span>↗</span>
+            </div>
+            <div class="mini-post-row">
+              <img
+                src={withBase(latestPost.data.cover ?? '/images/cover-notes.svg')}
+                alt={latestPost.data.title}
+                class="mini-post-thumb"
+              />
+              <div class="mini-post-info">
+                <h2 class="mini-post-title">{latestPost.data.title}</h2>
+                <p class="mini-post-desc">{latestPost.data.description}</p>
+                <span class="mini-post-date">{latestDate}</span>
+              </div>
+            </div>
+          </a>
+        ) : (
+          <a
+            href={withBase('/blog')}
+            class="bento-card bento-card--interactive mini-post-card reveal"
+            style="animation-delay: 0.06s"
+            data-widget="latestPost"
+            hidden={!w.latestPost}
+          >
+            <div class="mini-card-label">
+              <span>最新文章</span>
+              <span>↗</span>
+            </div>
+            <p class="mini-empty-text">暂无文章</p>
+          </a>
+        )
+      }
+    </div>
+
+    <!-- ========== CENTER COLUMN ========== -->
+    <div class="desk-col-center">
+      <a
+        href={withBase('/photos')}
+        class="bento-card bento-card--interactive art-card art-card-link reveal"
+        style="animation-delay: 0.03s"
+        data-widget="art"
+        hidden={!w.art}
+        title="点击进入照片集"
+      >
+        {featuredPhotos.length > 0 ? (
+          <div class="polaroid-stack" aria-label="精选照片预览">
+            {featuredPhotos.map((photo, idx) => (
+              <figure class={`mini-polaroid mp-${idx}`} data-count={featuredPhotos.length}>
+                <img src={withBase(photo.url)} alt={photo.title || '照片'} loading="lazy" />
+              </figure>
+            ))}
+          </div>
+        ) : (
+          <img
+            src={withBase(design.coverArt)}
+            alt="顶部拼贴插画"
+            data-bind-cover
+          />
+        )}
+      </a>
+
+      <section class="bento-card hero-bento-card reveal" style="animation-delay: 0.08s">
+        <a href={withBase('/about')} class="hero-bento-avatar" title={`关于 ${nickname}`}>
+          <img src={withBase(design.avatar)} alt={`${nickname} 头像`} data-bind-avatar />
+        </a>
+        <h1 class="hero-bento-greeting">
+          <span id="time-greeting">Good Afternoon</span><br />
+          I'm <span class="hero-bento-name" data-bind-nickname>{nickname}</span>
+        </h1>
+        <p
+          data-bind-sub
+          hidden={!design.greetingSub}
+          style="margin: 8px 0 0; font-size: 0.88rem; color: var(--ink-muted);"
+        >
+          {design.greetingSub}
+        </p>
+      </section>
+
+      <div
+        class="social-row reveal"
+        style="animation-delay: 0.12s"
+        aria-label="快捷入口"
+        data-widget="social"
+        hidden={!w.social}
+      >
+        <a href={socials.github || '#'} target="_blank" rel="noopener noreferrer" class="social-sq" data-social-platform="github" hidden={!socials.github} title="GitHub" aria-label="GitHub">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"></path></svg>
+        </a>
+
+        <a href={socials.bilibili || '#'} target="_blank" rel="noopener noreferrer" class="social-sq social-badge-bili" data-social-platform="bilibili" hidden={!socials.bilibili} title="B站" aria-label="B站">
+          <span class="soc-text">B</span>
+        </a>
+
+        <a href={socials.xiaohongshu || '#'} target="_blank" rel="noopener noreferrer" class="social-sq social-badge-xhs" data-social-platform="xiaohongshu" hidden={!socials.xiaohongshu} title="小红书" aria-label="小红书">
+          <span class="soc-text">红</span>
+        </a>
+
+        <a href={socials.douyin || '#'} target="_blank" rel="noopener noreferrer" class="social-sq social-badge-dy" data-social-platform="douyin" hidden={!socials.douyin} title="抖音" aria-label="抖音">
+          <span class="soc-text">抖</span>
+        </a>
+
+        <a href={socials.weibo || '#'} target="_blank" rel="noopener noreferrer" class="social-sq social-badge-wb" data-social-platform="weibo" hidden={!socials.weibo} title="微博" aria-label="微博">
+          <span class="soc-text">微</span>
+        </a>
+
+        <button type="button" class="social-sq" data-social-platform="email" data-copy-email={socials.email} hidden={!socials.email} title="点击复制邮箱" aria-label="邮箱">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"></rect><path d="M3 7l9 6 9-6"></path></svg>
+        </button>
+
+        <button type="button" class="social-sq social-badge-wx" data-social-platform="wechat" data-copy-text={socials.wechat ? `微信号：${socials.wechat}` : ''} hidden={!socials.wechat} title="点击复制微信号" aria-label="微信">
+          <span class="soc-text">WX</span>
+        </button>
+
+        <a href={withBase('/rss.xml')} class="social-sq" title="RSS 订阅" aria-label="RSS 订阅">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9"></path><path d="M4 4a16 16 0 0 1 16 16"></path><circle cx="5" cy="19" r="1.4" fill="currentColor"></circle></svg>
+        </a>
+
+        <a href={withBase('/about')} class="social-sq" title="关于我" aria-label="关于我">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.8"></circle><path d="M5.2 20a6.8 6.8 0 0 1 13.6 0"></path></svg>
+        </a>
+
+        {
+          isDev && (
+            <button
+              type="button"
+              class="social-add-pill"
+              data-social-empty-btn
+              hidden={hasAnySocial}
+              onclick="window.openDesignStudio && window.openDesignStudio('content')"
+              title="添加你的社交媒体链接"
+            >
+              + 绑定社交
+            </button>
+          )
+        }
+      </div>
+
+      {
+        firstShare ? (
+          <article
+            class="bento-card bento-card--interactive random-card reveal"
+            style="animation-delay: 0.16s"
+            data-widget="randomShare"
+            hidden={!w.randomShare}
+          >
+            <div class="mini-card-label">
+              <a href={withBase('/share')} style="color:inherit;">随机推荐 ↗</a>
+              <button type="button" id="random-refresh" class="random-refresh-btn" title="换一条推荐">
+                ↻ 换一条
+              </button>
+            </div>
+            <a href={withBase('/share')} class="random-body">
+              <span class="random-icon" id="random-icon" data-tone={firstShare.accentTone}>
+                {firstShare.iconText}
+              </span>
+              <div style="min-width:0;flex:1;">
+                <h2 class="random-title" id="random-title">{firstShare.title}</h2>
+                <p class="random-desc" id="random-desc">{firstShare.description}</p>
+                <div class="random-meta" id="random-meta">
+                  {firstShare.category} · Views {firstShare.views} · Marks {firstShare.marks}
+                </div>
+              </div>
+            </a>
+          </article>
+        ) : (
+          <a
+            href={withBase('/share')}
+            class="bento-card bento-card--interactive random-card reveal"
+            style="animation-delay: 0.16s"
+            data-widget="randomShare"
+            hidden={!w.randomShare}
+          >
+            <div class="mini-card-label">
+              <span>随机推荐</span>
+              <span>↗</span>
+            </div>
+            <p class="mini-empty-text">暂无推荐</p>
+          </a>
+        )
+      }
+    </div>
+
+    <!-- ========== RIGHT COLUMN ========== -->
+    <div class="desk-col-right">
+      <div class="desk-action-bar reveal" style="animation-delay: 0.04s">
+        <a href={withBase(isDev ? '/write' : '/blog')} class="write-pill">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path>
+          </svg>
+          <span>写文章</span>
+        </a>
+
+        <button
+          type="button"
+          class="desk-icon-sq"
+          data-theme-toggle
+          title="切换浅色暖纸 / 深夜书房"
+          aria-label="切换阅读主题"
+        >
+          <svg class="theme-icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"></path>
+          </svg>
+        </button>
+
+        <a href={withBase('/projects')} class="desk-icon-sq" title="我的作品" aria-label="我的作品">
+          <NavIcon name="projects" size={17} />
+        </a>
+      </div>
+
+      <div
+        class="bento-card bento-card--interactive clock-widget reveal"
+        id="clock-widget"
+        role="button"
+        tabindex="0"
+        title="点击切换显示秒数"
+        style="animation-delay: 0.08s"
+        data-widget="clock"
+        hidden={!w.clock}
+      >
+        <div class="clock-screen">
+          <div class="clock-digits" id="clock-digits">
+            <span id="clk-hh">--</span><span class="clock-colon">:</span><span id="clk-mm">--</span><span id="clk-ss-wrap" hidden><span class="clock-colon">:</span><span id="clk-ss">--</span></span>
+          </div>
+        </div>
+      </div>
+
+      <section
+        class="bento-card calendar-widget reveal"
+        aria-label="本月日历"
+        style="animation-delay: 0.12s"
+        data-widget="calendar"
+        hidden={!w.calendar}
+      >
+        <div class="cal-head">
+          <span id="cal-date-label">----.--</span>
+          <span class="cal-weekday-label" id="cal-weekday-label">周-</span>
+        </div>
+        <div class="cal-grid" id="cal-grid"></div>
+      </section>
+
+      <div class="desk-bottom-tools reveal" style="animation-delay: 0.16s">
+        <div
+          class="bento-card music-widget"
+          id="music-widget"
+          data-widget="music"
+          hidden={!w.music}
+        >
+          <div class="music-note" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18V5l12-2v13"></path>
+              <circle cx="6" cy="18" r="3"></circle>
+              <circle cx="18" cy="16" r="3"></circle>
+            </svg>
+          </div>
+          <div class="music-meta">
+            <div class="music-title" data-bind-music>{design.musicTitle || SITE.musicTitle}</div>
+            <div class="music-progress">
+              <div class="music-progress-bar" id="music-progress-bar"></div>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="music-play-btn"
+            id="music-play-btn"
+            aria-label="播放或暂停环境音"
+          >
+            <svg class="icon-play" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+            <svg class="icon-pause" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+              <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+            </svg>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="like-widget"
+          id="home-like-btn"
+          aria-label="点赞"
+          data-widget="like"
+          hidden={!w.like}
+        >
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+          </svg>
+          <span class="like-badge" id="home-like-count">0</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <script is:inline define:vars={{ sharePayload }}>
+    (() => {
+      const shareItems = JSON.parse(sharePayload || '[]');
+      const pad = (n) => String(n).padStart(2, '0');
+      const weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      const dowLabels = ['一', '二', '三', '四', '五', '六', '日'];
+
+      const greetEl = document.getElementById('time-greeting');
+      const hhEl = document.getElementById('clk-hh');
+      const mmEl = document.getElementById('clk-mm');
+      const ssEl = document.getElementById('clk-ss');
+      const ssWrap = document.getElementById('clk-ss-wrap');
+      const clockWidget = document.getElementById('clock-widget');
+      let showSeconds = false;
+
+      function updateClock() {
+        const now = new Date();
+        const h = now.getHours();
+        if (greetEl) {
+          greetEl.textContent =
+            h < 6 ? 'Good Night' : h < 12 ? 'Good Morning' : h < 18 ? 'Good Afternoon' : 'Good Evening';
+        }
+        if (hhEl) hhEl.textContent = pad(h);
+        if (mmEl) mmEl.textContent = pad(now.getMinutes());
+        if (ssEl) ssEl.textContent = pad(now.getSeconds());
+      }
+
+      if (clockWidget && ssWrap) {
+        const toggleSec = () => {
+          showSeconds = !showSeconds;
+          ssWrap.hidden = !showSeconds;
+        };
+        clockWidget.addEventListener('click', toggleSec);
+        clockWidget.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleSec();
+          }
+        });
+      }
+
+      updateClock();
+      setInterval(updateClock, 1000);
+
+      // Minimal Monthly Calendar
+      const calLabel = document.getElementById('cal-date-label');
+      const calWeek = document.getElementById('cal-weekday-label');
+      const calGrid = document.getElementById('cal-grid');
+      if (calGrid) {
+        const today = new Date();
+        const year = today.getFullYear();
+        const month = today.getMonth();
+        const date = today.getDate();
+        const todayDowIdx = (today.getDay() + 6) % 7;
+
+        if (calLabel) calLabel.textContent = `${year}.${pad(month + 1)}`;
+        if (calWeek) calWeek.textContent = weekNames[today.getDay()];
+
+        const firstDayDow = (new Date(year, month, 1).getDay() + 6) % 7;
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        const frag = document.createDocumentFragment();
+        dowLabels.forEach((lbl, idx) => {
+          const el = document.createElement('div');
+          el.className = idx === todayDowIdx ? 'cal-dow is-today-dow' : 'cal-dow';
+          el.textContent = lbl;
+          frag.appendChild(el);
+        });
+
+        for (let i = 0; i < firstDayDow; i++) {
+          const empty = document.createElement('div');
+          empty.className = 'cal-day is-empty';
+          frag.appendChild(empty);
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const cell = document.createElement('div');
+          cell.className = d === date ? 'cal-day is-today' : 'cal-day';
+          cell.textContent = String(d);
+          frag.appendChild(cell);
+        }
+
+        calGrid.innerHTML = '';
+        calGrid.appendChild(frag);
+      }
+
+      // Random share cycler
+      const refreshBtn = document.getElementById('random-refresh');
+      if (refreshBtn && shareItems.length > 0) {
+        const rIcon = document.getElementById('random-icon');
+        const rTitle = document.getElementById('random-title');
+        const rDesc = document.getElementById('random-desc');
+        const rMeta = document.getElementById('random-meta');
+        let idx = Math.floor(Math.random() * shareItems.length);
+        const renderShare = (i) => {
+          const item = shareItems[i];
+          if (!item) return;
+          if (rIcon) {
+            rIcon.textContent = item.iconText;
+            rIcon.setAttribute('data-tone', item.accentTone);
+          }
+          if (rTitle) rTitle.textContent = item.title;
+          if (rDesc) rDesc.textContent = item.description;
+          if (rMeta) rMeta.textContent = `${item.category} · Views ${item.views} · Marks ${item.marks}`;
+        };
+        renderShare(idx);
+        refreshBtn.addEventListener('click', () => {
+          idx = (idx + 1) % shareItems.length;
+          renderShare(idx);
+        });
+      }
+
+      // Gentle Web Audio ambient chord loop
+      const musicWidget = document.getElementById('music-widget');
+      const playBtn = document.getElementById('music-play-btn');
+      const progressBar = document.getElementById('music-progress-bar');
+      let audioCtx = null;
+      let chordTimer = null;
+      let progressTimer = null;
+      let isPlaying = false;
+      let progressPct = 18;
+      const chords = [
+        [261.63, 329.63, 392.0, 493.88],
+        [220.0, 261.63, 329.63, 392.0],
+        [174.61, 220.0, 261.63, 329.63],
+        [196.0, 246.94, 293.66, 392.0],
+      ];
+      let chordIdx = 0;
+
+      function playWarmChord() {
+        if (!audioCtx || !isPlaying) return;
+        const freqs = chords[chordIdx % chords.length];
+        chordIdx += 1;
+        const now = audioCtx.currentTime;
+        freqs.forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = i === 0 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * 0.08);
+          gain.gain.setValueAtTime(0.0001, now + i * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.018, now + i * 0.08 + 0.5);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 3.2);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.08);
+          osc.stop(now + i * 0.08 + 3.3);
+        });
+      }
+
+      if (playBtn && musicWidget) {
+        playBtn.addEventListener('click', () => {
+          isPlaying = !isPlaying;
+          musicWidget.classList.toggle('is-playing', isPlaying);
+          if (isPlaying) {
+            try {
+              const Ctor = window.AudioContext || window.webkitAudioContext;
+              if (Ctor) {
+                if (!audioCtx) audioCtx = new Ctor();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                playWarmChord();
+                chordTimer = setInterval(playWarmChord, 3400);
+              }
+            } catch {}
+            progressTimer = setInterval(() => {
+              progressPct = progressPct >= 100 ? 0 : progressPct + 1.2;
+              if (progressBar) progressBar.style.width = `${progressPct}%`;
+            }, 300);
+          } else {
+            clearInterval(chordTimer);
+            clearInterval(progressTimer);
+          }
+        });
+      }
+
+      // Persisted Heart Like button
+      const likeBtn = document.getElementById('home-like-btn');
+      const likeCountEl = document.getElementById('home-like-count');
+      const LIKE_KEY = 'rusu-home-like';
+      if (likeBtn && likeCountEl) {
+        let liked = false;
+        try { liked = localStorage.getItem(LIKE_KEY) === '1'; } catch {}
+        const sync = () => {
+          likeBtn.classList.toggle('is-liked', liked);
+          likeCountEl.textContent = liked ? '1' : '0';
+        };
+        sync();
+        likeBtn.addEventListener('click', () => {
+          liked = !liked;
+          try { localStorage.setItem(LIKE_KEY, liked ? '1' : '0'); } catch {}
+          sync();
+        });
+      }
+    })();
+  </script>
+</BaseLayout>

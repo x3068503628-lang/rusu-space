@@ -1,0 +1,83 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { withBase } from '../../utils/url';
+
+export async function getStaticPaths() {
+  const projects = (await getCollection('projects')).filter((p) => !p.data.draft);
+  return projects.map((project) => ({
+    params: { slug: project.id },
+    props: { project },
+  }));
+}
+
+const { project } = Astro.props;
+const { Content } = await render(project);
+const { title, summary, year, category, role, stack, cover, link, repo } = project.data;
+---
+
+<BaseLayout title={title} description={summary}>
+  <div class="page-shell-narrow">
+    <div style="margin-bottom: 1.1rem;">
+      <a href={withBase('/projects')} class="tag" style="padding: 0.35rem 0.9rem;">← 返回作品集</a>
+    </div>
+
+    <article class="bento-card article-paper reveal">
+      <header class="article-header-centered">
+        <div class="article-meta-top">
+          <span class="tag tag-accent">{category}</span>
+          <span>{year}</span>
+        </div>
+        <h1 class="article-title">{title}</h1>
+        <p style="margin:0 auto 1rem;max-width:34rem;color:var(--ink-soft);font-size:0.98rem;">
+          {summary}
+        </p>
+        <div class="article-tags-row">
+          {stack.map((tech) => <span class="tag">{tech}</span>)}
+        </div>
+      </header>
+
+      <section class="project-specs" aria-label="项目信息">
+        <div>
+          <div class="spec-label">年份</div>
+          <div class="spec-value">{year}</div>
+        </div>
+        <div>
+          <div class="spec-label">分类</div>
+          <div class="spec-value">{category}</div>
+        </div>
+        <div>
+          <div class="spec-label">角色</div>
+          <div class="spec-value">{role}</div>
+        </div>
+        <div>
+          <div class="spec-label">链接</div>
+          <div class="spec-value" style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+            {link && <a href={link} target="_blank" rel="noopener noreferrer" style="color:var(--accent);">预览 ↗</a>}
+            {repo && <a href={repo} target="_blank" rel="noopener noreferrer">源码 ↗</a>}
+            {!link && !repo && <span>概念稿</span>}
+          </div>
+        </div>
+      </section>
+
+      <figure style="margin:0 0 2rem;padding:8px;border-radius:20px;border:1px solid var(--border);background:var(--bg-alt);">
+        <img src={withBase(cover)} alt={title} style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:14px;" />
+      </figure>
+
+      <div class="prose">
+        <Content />
+      </div>
+
+      <div class="article-pager">
+        <a href={withBase('/projects')} class="pager-card">
+          <span class="pager-label">← 返回列表</span>
+          <span class="pager-title">查看全部作品</span>
+        </a>
+        <a href={withBase('/blog')} class="pager-card is-next">
+          <span class="pager-label">继续阅读 →</span>
+          <span class="pager-title">前往文章与笔记</span>
+        </a>
+      </div>
+    </article>
+  </div>
+</BaseLayout>

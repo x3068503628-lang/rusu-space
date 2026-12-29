@@ -1,0 +1,86 @@
+---
+import { SITE } from '../data/site';
+import design from '../data/design.json';
+import { withBase, stripBase } from '../utils/url';
+import NavIcon from './NavIcon.astro';
+
+interface Props {
+  homeOnlyMobile?: boolean;
+}
+
+const { homeOnlyMobile = false } = Astro.props;
+const pathname = stripBase(Astro.url.pathname);
+
+function isActive(href: string): boolean {
+  if (href === '/') return pathname === '/';
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+---
+
+<nav
+  class:list={['floating-nav', homeOnlyMobile && 'floating-nav--mobile-only']}
+  aria-label="主悬浮导航"
+>
+  <a href={withBase('/')} class="floating-avatar" title={`${design.nickname || SITE.title} 首页`} aria-label="回到首页">
+    <img src={withBase(design.avatar)} alt={design.nickname || SITE.author} data-bind-avatar />
+  </a>
+
+  <div class="floating-nav-links">
+    {
+      SITE.nav.map((item) => (
+        <a
+          href={withBase(item.href)}
+          class:list={['floating-nav-link', isActive(item.href) && 'is-active']}
+          title={item.label}
+          aria-label={item.label}
+          aria-current={isActive(item.href) ? 'page' : undefined}
+        >
+          <NavIcon name={item.icon} size={17} />
+        </a>
+      ))
+    }
+  </div>
+
+  <button
+    type="button"
+    class="floating-nav-link floating-theme-inline"
+    data-theme-toggle
+    title="切换阅读主题"
+    aria-label="切换浅色暖纸与深夜书房主题"
+  >
+    <svg class="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4"></circle>
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+    </svg>
+    <svg class="theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"></path>
+    </svg>
+  </button>
+</nav>
+
+{
+  !homeOnlyMobile && (
+    <div class="floating-actions">
+      <slot name="actions" />
+      <button
+        type="button"
+        class="floating-pill-btn floating-pill-icon"
+        data-theme-toggle
+        title="切换浅色暖纸与深夜书房"
+        aria-label="切换阅读主题"
+      >
+        <svg class="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+        <svg class="theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"></path>
+        </svg>
+      </button>
+
+      <a href={withBase('/')} class="floating-pill-btn floating-pill-accent">
+        <span>← 首页</span>
+      </a>
+    </div>
+  )
+}

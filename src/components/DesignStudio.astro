@@ -1,0 +1,725 @@
+---
+interface DesignConfig {
+  preset: string;
+  nickname: string;
+  greetingSub: string;
+  musicTitle: string;
+  avatar: string;
+  coverArt: string;
+  accentColor: string;
+  bgColor: string;
+  orbColors: string[];
+  orbIntensity: number;
+  bgPattern: string;
+  patternOpacity: number;
+  cardRadius: number;
+  cardOpacity: number;
+  cardBlur: number;
+  fontStyle: string;
+  widgets: Record<string, boolean>;
+  socials?: Record<string, string>;
+}
+
+interface Props {
+  design: DesignConfig;
+}
+
+const { design } = Astro.props;
+const initialJson = JSON.stringify(design);
+---
+
+<button
+  type="button"
+  id="design-fab"
+  class="design-fab"
+  aria-expanded="false"
+  aria-controls="design-drawer"
+  title="可视化调整网页外观（无需写代码）"
+>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="13.5" cy="6.5" r="1.2" fill="currentColor"></circle>
+    <circle cx="17.5" cy="10.5" r="1.2" fill="currentColor"></circle>
+    <circle cx="8.5" cy="7.5" r="1.2" fill="currentColor"></circle>
+    <circle cx="6.5" cy="12.5" r="1.2" fill="currentColor"></circle>
+    <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
+  </svg>
+  <span>调整外观</span>
+</button>
+
+<aside id="design-drawer" class="design-drawer" aria-label="可视化外观设计面板" hidden>
+  <header class="ds-header">
+    <div class="ds-title">
+      <span>外观设计</span>
+    </div>
+    <button type="button" id="ds-close" class="ds-close" aria-label="关闭面板">×</button>
+  </header>
+
+  <nav class="ds-tabs" role="tablist" aria-label="设计分类">
+    <button type="button" class="ds-tab is-active" data-ds-tab="theme" role="tab" aria-selected="true">背景配色</button>
+    <button type="button" class="ds-tab" data-ds-tab="card" role="tab" aria-selected="false">卡片字体</button>
+    <button type="button" class="ds-tab" data-ds-tab="widgets" role="tab" aria-selected="false">模块显示</button>
+    <button type="button" class="ds-tab" data-ds-tab="content" role="tab" aria-selected="false">资料社交</button>
+  </nav>
+
+  <div class="ds-body">
+    <!-- Tab 1: Background & Colors -->
+    <section class="ds-panel" data-ds-panel="theme">
+      <div>
+        <div class="ds-group-label">一键配色预设</div>
+        <div class="ds-presets" id="ds-presets"></div>
+      </div>
+
+      <div>
+        <div class="ds-group-label">基础颜色</div>
+        <div class="ds-color-grid">
+          <label class="ds-color-row">
+            <span>主色调</span>
+            <input type="color" id="ds-accent" />
+          </label>
+          <label class="ds-color-row">
+            <span>背景底色</span>
+            <input type="color" id="ds-bg" />
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <div class="ds-group-label">四角光晕色彩</div>
+        <div class="ds-orbs-row">
+          <label class="ds-orb-chip">
+            <input type="color" id="ds-orb-0" />
+            <span>左上</span>
+          </label>
+          <label class="ds-orb-chip">
+            <input type="color" id="ds-orb-1" />
+            <span>右下</span>
+          </label>
+          <label class="ds-orb-chip">
+            <input type="color" id="ds-orb-2" />
+            <span>右上</span>
+          </label>
+          <label class="ds-orb-chip">
+            <input type="color" id="ds-orb-3" />
+            <span>左下</span>
+          </label>
+        </div>
+      </div>
+
+      <label class="ds-slider">
+        <span class="ds-slider-head">
+          <span>光晕浓度</span>
+          <span class="ds-slider-val" id="ds-orb-intensity-val">56%</span>
+        </span>
+        <input type="range" id="ds-orb-intensity" min="0" max="100" step="2" />
+      </label>
+
+      <div>
+        <div class="ds-group-label">背景纹理</div>
+        <div class="ds-seg" id="ds-pattern-seg">
+          <button type="button" data-pattern="dots">细点阵</button>
+          <button type="button" data-pattern="grid">细网格</button>
+          <button type="button" data-pattern="diagonal">斜纸纹</button>
+          <button type="button" data-pattern="none">纯光晕</button>
+        </div>
+      </div>
+
+      <label class="ds-slider">
+        <span class="ds-slider-head">
+          <span>纹理清晰度</span>
+          <span class="ds-slider-val" id="ds-pattern-opacity-val">14%</span>
+        </span>
+        <input type="range" id="ds-pattern-opacity" min="0" max="35" step="1" />
+      </label>
+    </section>
+
+    <!-- Tab 2: Card Glass & Typography -->
+    <section class="ds-panel" data-ds-panel="card" hidden>
+      <label class="ds-slider">
+        <span class="ds-slider-head">
+          <span>卡片圆角</span>
+          <span class="ds-slider-val" id="ds-radius-val">28px</span>
+        </span>
+        <input type="range" id="ds-radius" min="12" max="36" step="1" />
+      </label>
+
+      <label class="ds-slider">
+        <span class="ds-slider-head">
+          <span>卡片不透明度</span>
+          <span class="ds-slider-val" id="ds-opacity-val">66%</span>
+        </span>
+        <input type="range" id="ds-opacity" min="35" max="95" step="1" />
+      </label>
+
+      <label class="ds-slider">
+        <span class="ds-slider-head">
+          <span>毛玻璃模糊</span>
+          <span class="ds-slider-val" id="ds-blur-val">24px</span>
+        </span>
+        <input type="range" id="ds-blur" min="0" max="36" step="1" />
+      </label>
+
+      <div>
+        <div class="ds-group-label">标题字体风格</div>
+        <div class="ds-seg ds-seg-2" id="ds-font-seg">
+          <button type="button" data-font="serif">文艺衬线</button>
+          <button type="button" data-font="sans">现代无衬线</button>
+        </div>
+      </div>
+
+      <p class="ds-hint">
+        小贴士：降低「卡片不透明度」并调高「毛玻璃模糊」，背景光晕会更柔和地从卡片后面透出来。
+      </p>
+    </section>
+
+    <!-- Tab 3: Homepage Widgets Visibility -->
+    <section class="ds-panel" data-ds-panel="widgets" hidden>
+      <div class="ds-group-label">勾选需要在首页显示的模块</div>
+      <div class="ds-toggle-list" id="ds-widgets-list">
+        <label class="ds-toggle-row"><span>顶部拼贴画</span><input type="checkbox" data-w="art" /></label>
+        <label class="ds-toggle-row"><span>最新文章</span><input type="checkbox" data-w="latestPost" /></label>
+        <label class="ds-toggle-row"><span>随机推荐</span><input type="checkbox" data-w="randomShare" /></label>
+        <label class="ds-toggle-row"><span>社交图标栏</span><input type="checkbox" data-w="social" /></label>
+        <label class="ds-toggle-row"><span>数字时钟</span><input type="checkbox" data-w="clock" /></label>
+        <label class="ds-toggle-row"><span>本月日历</span><input type="checkbox" data-w="calendar" /></label>
+        <label class="ds-toggle-row"><span>环境音播放器</span><input type="checkbox" data-w="music" /></label>
+        <label class="ds-toggle-row"><span>点赞心形按钮</span><input type="checkbox" data-w="like" /></label>
+      </div>
+    </section>
+
+    <!-- Tab 4: Nickname, Subtitle & Local Images -->
+    <section class="ds-panel" data-ds-panel="content" hidden>
+      <label class="ds-field">
+        <span>昵称</span>
+        <input type="text" id="ds-nickname" class="ds-input" maxlength="32" placeholder="例如：Rusu" />
+      </label>
+
+      <label class="ds-field">
+        <span>问候语副标题（可留空）</span>
+        <input type="text" id="ds-sub" class="ds-input" maxlength="80" placeholder="留空则保持极简" />
+      </label>
+
+      <label class="ds-field">
+        <span>播放器名称</span>
+        <input type="text" id="ds-music-title" class="ds-input" maxlength="40" placeholder="例如：Warm Piano" />
+      </label>
+
+      <div class="ds-field">
+        <span>更换头像图片</span>
+        <label class="ds-upload-btn">
+          <span>选择本地图片…</span>
+          <input type="file" id="ds-avatar-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+        </label>
+      </div>
+
+      <div class="ds-field">
+        <span>更换顶部拼贴插画</span>
+        <label class="ds-upload-btn">
+          <span>选择本地图片…</span>
+          <input type="file" id="ds-cover-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+        </label>
+      </div>
+
+      <p class="ds-hint">
+        选择图片后会立刻在界面上预览，点击下方「保存到项目」才会真正写入本地文件。
+      </p>
+
+      <div style="border-top:1px dashed var(--border-subtle);padding-top:12px;margin-top:4px;display:flex;flex-direction:column;gap:10px;">
+        <div class="ds-group-label" style="margin-bottom:0;">社交媒体（填了哪个就显示哪个）</div>
+        <label class="ds-field">
+          <span>GitHub 主页链接</span>
+          <input type="url" id="ds-soc-github" class="ds-input" placeholder="https://github.com/你的名字" />
+        </label>
+        <label class="ds-field">
+          <span>B站 主页链接</span>
+          <input type="url" id="ds-soc-bilibili" class="ds-input" placeholder="https://space.bilibili.com/..." />
+        </label>
+        <label class="ds-field">
+          <span>小红书 主页链接</span>
+          <input type="url" id="ds-soc-xiaohongshu" class="ds-input" placeholder="https://www.xiaohongshu.com/..." />
+        </label>
+        <label class="ds-field">
+          <span>抖音 主页链接</span>
+          <input type="url" id="ds-soc-douyin" class="ds-input" placeholder="https://www.douyin.com/..." />
+        </label>
+        <label class="ds-field">
+          <span>微博 主页链接</span>
+          <input type="url" id="ds-soc-weibo" class="ds-input" placeholder="https://weibo.com/..." />
+        </label>
+        <label class="ds-field">
+          <span>邮箱地址（点击复制）</span>
+          <input type="email" id="ds-soc-email" class="ds-input" placeholder="you@example.com" />
+        </label>
+        <label class="ds-field">
+          <span>微信号（点击复制）</span>
+          <input type="text" id="ds-soc-wechat" class="ds-input" placeholder="你的微信号" />
+        </label>
+      </div>
+    </section>
+  </div>
+
+  <footer class="ds-footer">
+    <button type="button" id="ds-reset" class="ds-btn">恢复默认</button>
+    <button type="button" id="ds-save" class="ds-btn ds-btn-primary">保存到项目</button>
+  </footer>
+</aside>
+
+<script is:inline define:vars={{ initialJson }}>
+  (() => {
+    const DEFAULT_STATE = {
+      preset: 'warm-paper',
+      nickname: 'Rusu',
+      greetingSub: '',
+      musicTitle: 'Warm Piano',
+      avatar: '/images/avatar.jpg',
+      coverArt: '/images/desk-collage.svg',
+      accentColor: '#b85d3b',
+      bgColor: '#f3eee5',
+      orbColors: ['#f2c68a', '#92b898', '#94aece', '#e4a286'],
+      orbIntensity: 0.56,
+      bgPattern: 'dots',
+      patternOpacity: 0.14,
+      cardRadius: 28,
+      cardOpacity: 0.66,
+      cardBlur: 24,
+      fontStyle: 'serif',
+      widgets: {
+        art: true,
+        latestPost: true,
+        randomShare: true,
+        clock: true,
+        calendar: true,
+        music: true,
+        like: true,
+        social: true,
+      },
+      socials: {
+        github: '',
+        bilibili: '',
+        xiaohongshu: '',
+        douyin: '',
+        weibo: '',
+        email: '',
+        wechat: '',
+      },
+    };
+
+    const PRESETS = [
+      {
+        id: 'warm-paper',
+        label: '暖纸暮蓝',
+        bgColor: '#f3eee5',
+        accentColor: '#b85d3b',
+        orbColors: ['#f2c68a', '#92b898', '#94aece', '#e4a286'],
+        orbIntensity: 0.56,
+        bgPattern: 'dots',
+      },
+      {
+        id: 'cream-afternoon',
+        label: '午后奶油',
+        bgColor: '#f9f3e8',
+        accentColor: '#c27b48',
+        orbColors: ['#f6d59c', '#e9c39b', '#f2dfc4', '#e8b594'],
+        orbIntensity: 0.6,
+        bgPattern: 'dots',
+      },
+      {
+        id: 'matcha-forest',
+        label: '森系抹茶',
+        bgColor: '#eef2eb',
+        accentColor: '#567452',
+        orbColors: ['#b6d1ad', '#88b393', '#d4dfc4', '#a8c3a0'],
+        orbIntensity: 0.58,
+        bgPattern: 'grid',
+      },
+      {
+        id: 'sea-salt',
+        label: '海盐薄雾',
+        bgColor: '#edf1f5',
+        accentColor: '#4c6e91',
+        orbColors: ['#a9c5e0', '#b5d4d0', '#cfd7e8', '#9cb8d4'],
+        orbIntensity: 0.6,
+        bgPattern: 'grid',
+      },
+      {
+        id: 'sunset-rose',
+        label: '晚霞玫瑰',
+        bgColor: '#f6eef0',
+        accentColor: '#b25b68',
+        orbColors: ['#f0c1b4', '#e2a6b6', '#f2d3b8', '#d9a4bd'],
+        orbIntensity: 0.56,
+        bgPattern: 'diagonal',
+      },
+      {
+        id: 'minimal-white',
+        label: '极简留白',
+        bgColor: '#f5f5f3',
+        accentColor: '#3a3530',
+        orbColors: ['#e2dfd8', '#d7dde3', '#e8e4dc', '#dde2dd'],
+        orbIntensity: 0.4,
+        bgPattern: 'none',
+      },
+    ];
+
+    let state;
+    try {
+      const parsed = JSON.parse(initialJson);
+      state = {
+        ...DEFAULT_STATE,
+        ...parsed,
+        orbColors: Array.isArray(parsed.orbColors) && parsed.orbColors.length === 4
+          ? [...parsed.orbColors]
+          : [...DEFAULT_STATE.orbColors],
+        widgets: { ...DEFAULT_STATE.widgets, ...(parsed.widgets || {}) },
+        socials: { ...DEFAULT_STATE.socials, ...(parsed.socials || {}) },
+      };
+    } catch {
+      state = structuredClone(DEFAULT_STATE);
+    }
+
+    let pendingAvatarDataUrl = null;
+    let pendingCoverDataUrl = null;
+
+    const fab = document.getElementById('design-fab');
+    const drawer = document.getElementById('design-drawer');
+    const closeBtn = document.getElementById('ds-close');
+    const saveBtn = document.getElementById('ds-save');
+    const resetBtn = document.getElementById('ds-reset');
+    const presetsWrap = document.getElementById('ds-presets');
+    const styleTag = document.getElementById('design-vars');
+
+    // Render preset buttons
+    if (presetsWrap) {
+      presetsWrap.innerHTML = PRESETS.map((p) => `
+        <button type="button" class="ds-preset-btn" data-preset="${p.id}">
+          <span class="ds-swatch">
+            <span style="background:${p.bgColor}"></span>
+            <span style="background:${p.orbColors[0]}"></span>
+            <span style="background:${p.accentColor}"></span>
+          </span>
+          <span>${p.label}</span>
+        </button>
+      `).join('');
+    }
+
+    function applyStateToDOM() {
+      const css = `
+:root {
+  --radius-card: ${state.cardRadius}px;
+  --card-blur: ${state.cardBlur}px;
+  --orb-intensity: ${state.orbIntensity};
+  --pattern-opacity: ${state.patternOpacity};
+}
+:root:not([data-theme='dark']) {
+  --bg: ${state.bgColor};
+  --bg-card: rgba(255, 253, 249, ${state.cardOpacity});
+  --accent: ${state.accentColor};
+  --accent-soft: color-mix(in srgb, ${state.accentColor} 12%, transparent);
+  --accent-grad: linear-gradient(135deg, color-mix(in srgb, ${state.accentColor} 84%, #fff), ${state.accentColor});
+  --orb-1: ${state.orbColors[0]};
+  --orb-2: ${state.orbColors[1]};
+  --orb-3: ${state.orbColors[2]};
+  --orb-4: ${state.orbColors[3]};
+}`.trim();
+      if (styleTag) styleTag.textContent = css;
+
+      document.documentElement.setAttribute('data-bg-pattern', state.bgPattern);
+      document.documentElement.setAttribute('data-font-style', state.fontStyle);
+
+      // Update live bound content
+      document.querySelectorAll('[data-bind-nickname]').forEach((el) => {
+        el.textContent = state.nickname || 'Rusu';
+      });
+      document.querySelectorAll('[data-bind-sub]').forEach((el) => {
+        el.textContent = state.greetingSub || '';
+        el.hidden = !state.greetingSub;
+      });
+      document.querySelectorAll('[data-bind-music]').forEach((el) => {
+        el.textContent = state.musicTitle || 'Warm Piano';
+      });
+      document.querySelectorAll('[data-bind-avatar]').forEach((img) => {
+        img.setAttribute('src', pendingAvatarDataUrl || state.avatar);
+      });
+      document.querySelectorAll('[data-bind-cover]').forEach((img) => {
+        img.setAttribute('src', pendingCoverDataUrl || state.coverArt);
+      });
+
+      // Toggle widgets live
+      Object.entries(state.widgets).forEach(([key, visible]) => {
+        document.querySelectorAll(`[data-widget="${key}"]`).forEach((el) => {
+          el.hidden = !visible;
+        });
+      });
+
+      // Live toggle social buttons on homepage when configured
+      if (state.socials) {
+        let anyConfigured = false;
+        Object.entries(state.socials).forEach(([platform, val]) => {
+          const clean = String(val || '').trim();
+          if (clean) anyConfigured = true;
+          document.querySelectorAll(`[data-social-platform="${platform}"]`).forEach((el) => {
+            el.hidden = !clean;
+            if (clean) {
+              if (el.tagName === 'A') el.setAttribute('href', clean);
+              if (platform === 'email') el.setAttribute('data-copy-email', clean);
+              if (platform === 'wechat') el.setAttribute('data-copy-text', `微信号：${clean}`);
+            }
+          });
+        });
+        document.querySelectorAll('[data-social-empty-btn]').forEach((el) => {
+          el.hidden = anyConfigured;
+        });
+      }
+
+      syncControls();
+    }
+
+    function syncControls() {
+      const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = String(val);
+      };
+      const setText = (id, txt) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = txt;
+      };
+
+      setVal('ds-accent', state.accentColor);
+      setVal('ds-bg', state.bgColor);
+      state.orbColors.forEach((c, i) => setVal(`ds-orb-${i}`, c));
+      setVal('ds-orb-intensity', Math.round(state.orbIntensity * 100));
+      setText('ds-orb-intensity-val', `${Math.round(state.orbIntensity * 100)}%`);
+      setVal('ds-pattern-opacity', Math.round(state.patternOpacity * 100));
+      setText('ds-pattern-opacity-val', `${Math.round(state.patternOpacity * 100)}%`);
+      setVal('ds-radius', state.cardRadius);
+      setText('ds-radius-val', `${state.cardRadius}px`);
+      setVal('ds-opacity', Math.round(state.cardOpacity * 100));
+      setText('ds-opacity-val', `${Math.round(state.cardOpacity * 100)}%`);
+      setVal('ds-blur', state.cardBlur);
+      setText('ds-blur-val', `${state.cardBlur}px`);
+      setVal('ds-nickname', state.nickname);
+      setVal('ds-sub', state.greetingSub);
+      setVal('ds-music-title', state.musicTitle);
+      if (state.socials) {
+        Object.entries(state.socials).forEach(([k, v]) => setVal(`ds-soc-${k}`, v || ''));
+      }
+
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-preset') === state.preset);
+      });
+      document.querySelectorAll('#ds-pattern-seg button').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-pattern') === state.bgPattern);
+      });
+      document.querySelectorAll('#ds-font-seg button').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-font') === state.fontStyle);
+      });
+      document.querySelectorAll('#ds-widgets-list input[type="checkbox"]').forEach((cb) => {
+        const key = cb.getAttribute('data-w');
+        if (key) cb.checked = state.widgets[key] !== false;
+      });
+    }
+
+    function openDrawer(open) {
+      if (!drawer || !fab) return;
+      drawer.hidden = !open;
+      fab.setAttribute('aria-expanded', String(open));
+      fab.hidden = open;
+      document.body.classList.toggle('is-studio-open', open);
+    }
+
+    function activateTab(target) {
+      document.querySelectorAll('[data-ds-tab]').forEach((t) => {
+        const active = t.getAttribute('data-ds-tab') === target;
+        t.classList.toggle('is-active', active);
+        t.setAttribute('aria-selected', String(active));
+      });
+      document.querySelectorAll('[data-ds-panel]').forEach((p) => {
+        p.hidden = p.getAttribute('data-ds-panel') !== target;
+      });
+    }
+
+    window.openDesignStudio = (tabName) => {
+      openDrawer(true);
+      if (tabName) activateTab(tabName);
+    };
+
+    fab?.addEventListener('click', () => openDrawer(true));
+    closeBtn?.addEventListener('click', () => openDrawer(false));
+
+    // Tabs
+    document.querySelectorAll('[data-ds-tab]').forEach((tab) => {
+      tab.addEventListener('click', () => activateTab(tab.getAttribute('data-ds-tab')));
+    });
+
+    // Presets
+    presetsWrap?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-preset]');
+      if (!btn) return;
+      const preset = PRESETS.find((p) => p.id === btn.getAttribute('data-preset'));
+      if (!preset) return;
+      state.preset = preset.id;
+      state.bgColor = preset.bgColor;
+      state.accentColor = preset.accentColor;
+      state.orbColors = [...preset.orbColors];
+      state.orbIntensity = preset.orbIntensity;
+      state.bgPattern = preset.bgPattern;
+      applyStateToDOM();
+    });
+
+    // Colors
+    document.getElementById('ds-accent')?.addEventListener('input', (e) => {
+      state.preset = 'custom';
+      state.accentColor = e.target.value;
+      applyStateToDOM();
+    });
+    document.getElementById('ds-bg')?.addEventListener('input', (e) => {
+      state.preset = 'custom';
+      state.bgColor = e.target.value;
+      applyStateToDOM();
+    });
+    [0, 1, 2, 3].forEach((i) => {
+      document.getElementById(`ds-orb-${i}`)?.addEventListener('input', (e) => {
+        state.preset = 'custom';
+        state.orbColors[i] = e.target.value;
+        applyStateToDOM();
+      });
+    });
+
+    // Pattern & Font segmented controls
+    document.getElementById('ds-pattern-seg')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pattern]');
+      if (!btn) return;
+      state.preset = 'custom';
+      state.bgPattern = btn.getAttribute('data-pattern');
+      applyStateToDOM();
+    });
+    document.getElementById('ds-font-seg')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-font]');
+      if (!btn) return;
+      state.fontStyle = btn.getAttribute('data-font');
+      applyStateToDOM();
+    });
+
+    // Sliders
+    document.getElementById('ds-orb-intensity')?.addEventListener('input', (e) => {
+      state.orbIntensity = Number(e.target.value) / 100;
+      applyStateToDOM();
+    });
+    document.getElementById('ds-pattern-opacity')?.addEventListener('input', (e) => {
+      state.patternOpacity = Number(e.target.value) / 100;
+      applyStateToDOM();
+    });
+    document.getElementById('ds-radius')?.addEventListener('input', (e) => {
+      state.cardRadius = Number(e.target.value);
+      applyStateToDOM();
+    });
+    document.getElementById('ds-opacity')?.addEventListener('input', (e) => {
+      state.cardOpacity = Number(e.target.value) / 100;
+      applyStateToDOM();
+    });
+    document.getElementById('ds-blur')?.addEventListener('input', (e) => {
+      state.cardBlur = Number(e.target.value);
+      applyStateToDOM();
+    });
+
+    // Widget toggles
+    document.querySelectorAll('#ds-widgets-list input[type="checkbox"]').forEach((cb) => {
+      cb.addEventListener('change', (e) => {
+        const key = e.target.getAttribute('data-w');
+        if (key) {
+          state.widgets[key] = e.target.checked;
+          applyStateToDOM();
+        }
+      });
+    });
+
+    // Text inputs
+    document.getElementById('ds-nickname')?.addEventListener('input', (e) => {
+      state.nickname = e.target.value;
+      applyStateToDOM();
+    });
+    document.getElementById('ds-sub')?.addEventListener('input', (e) => {
+      state.greetingSub = e.target.value;
+      applyStateToDOM();
+    });
+    document.getElementById('ds-music-title')?.addEventListener('input', (e) => {
+      state.musicTitle = e.target.value;
+      applyStateToDOM();
+    });
+
+    // Social links inputs
+    ['github', 'bilibili', 'xiaohongshu', 'douyin', 'weibo', 'email', 'wechat'].forEach((platform) => {
+      document.getElementById(`ds-soc-${platform}`)?.addEventListener('input', (e) => {
+        if (!state.socials) state.socials = {};
+        state.socials[platform] = e.target.value;
+        applyStateToDOM();
+      });
+    });
+
+    // Image uploads (live preview via FileReader)
+    const bindImageUpload = (inputId, kind) => {
+      document.getElementById(inputId)?.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (file.size > 5 * 1024 * 1024) {
+          window.showToast?.('图片请控制在 5MB 以内');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') {
+            if (kind === 'avatar') pendingAvatarDataUrl = reader.result;
+            else pendingCoverDataUrl = reader.result;
+            applyStateToDOM();
+            window.showToast?.('已预览，记得点击「保存到项目」');
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    };
+    bindImageUpload('ds-avatar-file', 'avatar');
+    bindImageUpload('ds-cover-file', 'cover');
+
+    // Reset
+    resetBtn?.addEventListener('click', () => {
+      state = structuredClone(DEFAULT_STATE);
+      pendingAvatarDataUrl = null;
+      pendingCoverDataUrl = null;
+      applyStateToDOM();
+      window.showToast?.('已恢复默认预览（点击保存后生效）');
+    });
+
+    // Save to local project via Vite dev middleware
+    saveBtn?.addEventListener('click', async () => {
+      saveBtn.disabled = true;
+      const oldText = saveBtn.textContent;
+      saveBtn.textContent = '保存中…';
+      try {
+        const res = await fetch('/__api/save-design', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...state,
+            avatarDataUrl: pendingAvatarDataUrl,
+            coverDataUrl: pendingCoverDataUrl,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || '保存失败');
+        }
+        state = data.design;
+        pendingAvatarDataUrl = null;
+        pendingCoverDataUrl = null;
+        window.showToast?.('已永久保存到项目');
+      } catch (err) {
+        window.showToast?.('保存失败，请确认本地预览服务正在运行');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = oldText;
+      }
+    });
+
+    // Initial control sync
+    syncControls();
+  })();
+</script>

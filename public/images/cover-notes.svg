@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <rect width="800" height="450" fill="#EAE3D7"/>
+  <!-- Overlapping index cards -->
+  <rect x="175" y="110" width="260" height="230" rx="8" transform="rotate(-6 175 110)" fill="#DFD4C2" stroke="#C6B8A2" stroke-width="1.5"/>
+  <rect x="275" y="92" width="280" height="250" rx="8" transform="rotate(4 275 92)" fill="#FDFBF7" stroke="#C6B8A2" stroke-width="1.5"/>
+  <rect x="330" y="128" width="290" height="220" rx="8" fill="#F7F3EC" stroke="#B85D3B" stroke-width="1.5"/>
+  <!-- Card content lines -->
+  <circle cx="372" cy="168" r="10" fill="#B85D3B"/>
+  <rect x="396" y="162" width="110" height="12" rx="3" fill="#26211C" fill-opacity="0.82"/>
+  <line x1="362" y1="208" x2="582" y2="208" stroke="#CFC4B2" stroke-width="3" stroke-linecap="round"/>
+  <line x1="362" y1="234" x2="554" y2="234" stroke="#CFC4B2" stroke-width="3" stroke-linecap="round"/>
+  <line x1="362" y1="260" x2="572" y2="260" stroke="#CFC4B2" stroke-width="3" stroke-linecap="round"/>
+  <rect x="362" y="292" width="76" height="24" rx="12" fill="#8A9A7B" fill-opacity="0.3"/>
+  <rect x="448" y="292" width="66" height="24" rx="12" fill="#B85D3B" fill-opacity="0.18"/>
+  <!-- Sticky tape motif -->
+  <rect x="440" y="114" width="68" height="22" rx="2" transform="rotate(-3 440 114)" fill="#8A9A7B" fill-opacity="0.55"/>
+</svg>

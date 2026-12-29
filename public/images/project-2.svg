@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <rect width="800" height="600" fill="#E9E0D1"/>
+  <!-- Magazine spread shadows -->
+  <rect x="108" y="108" width="600" height="404" rx="4" fill="#26211C" fill-opacity="0.08"/>
+  <!-- Left page -->
+  <rect x="92" y="92" width="304" height="404" fill="#FDFBF7" stroke="#C8BBA6" stroke-width="1.5"/>
+  <!-- Right page -->
+  <rect x="396" y="92" width="304" height="404" fill="#F7F3EC" stroke="#C8BBA6" stroke-width="1.5"/>
+  <line x1="396" y1="92" x2="396" y2="496" stroke="#D1C4B0" stroke-width="4"/>
+  <!-- Left page typography poster -->
+  <text x="128" y="142" font-family="monospace" font-size="13" letter-spacing="3" fill="#B85D3B">AUTUMN · 2026</text>
+  <rect x="128" y="168" width="232" height="196" fill="#B85D3B" fill-opacity="0.9"/>
+  <circle cx="244" cy="266" r="64" fill="#F7F3EC"/>
+  <path d="M180 318C210 278 265 268 308 294V364H180V318Z" fill="#7D906D"/>
+  <text x="128" y="422" font-family="Georgia, 'Songti SC', serif" font-size="30" font-weight="600" fill="#26211C">四季小刊</text>
+  <text x="128" y="454" font-family="Georgia, serif" font-size="14" font-style="italic" fill="#6B6054">Editorial Typography System</text>
+  <!-- Right page article columns -->
+  <text x="430" y="142" font-family="Georgia, 'Songti SC', serif" font-size="22" font-weight="600" fill="#26211C">版式与呼吸感</text>
+  <line x1="430" y1="164" x2="664" y2="164" stroke="#D5CBB9" stroke-width="1.5"/>
+  <line x1="430" y1="196" x2="664" y2="196" stroke="#CFC4B2" stroke-width="3" stroke-linecap="round"/>
+  <line x1="430" y1="218" x2="640" y2="218" stroke="#CFC4B2" stroke-width="3" stroke-linecap="round"/>
+  <line x1="430" y1="240" x2="656" y2="240" stroke="#CFC4B2" stroke-width="3" stroke-linecap="round"/>
+  <line x1="430" y1="262" x2="610" y2="262" stroke="#CFC4B2" stroke-width="3" stroke-linecap="round"/>
+  <rect x="430" y="298" width="110" height="110" fill="#8A9A7B" fill-opacity="0.35"/>
+  <rect x="554" y="298" width="110" height="110" fill="#EFE8DC" stroke="#C8BBA6" stroke-width="1.5"/>
+  <text x="609" y="362" text-anchor="middle" font-family="Georgia, serif" font-size="36" fill="#B85D3B">04</text>
+  <line x1="430" y1="438" x2="664" y2="438" stroke="#CFC4B2" stroke-width="3" stroke-linecap="round"/>
+  <line x1="430" y1="460" x2="588" y2="460" stroke="#CFC4B2" stroke-width="3" stroke-linecap="round"/>
+</svg>

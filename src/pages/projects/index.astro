@@ -1,0 +1,309 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { withBase } from '../../utils/url';
+
+const isDev = import.meta.env.DEV;
+const projects = (await getCollection('projects'))
+  .filter((project) => !project.data.draft)
+  .sort((a, b) => a.data.order - b.data.order);
+
+const categories = ['全部', ...Array.from(new Set(projects.map((p) => p.data.category)))];
+const projectsDataJson = JSON.stringify(
+  projects.map((p) => ({
+    slug: p.id,
+    title: p.data.title,
+    summary: p.data.summary,
+    year: p.data.year,
+    category: p.data.category,
+    role: p.data.role,
+    stack: p.data.stack,
+    cover: p.data.cover,
+    link: p.data.link || '',
+    repo: p.data.repo || '',
+    order: p.data.order,
+    body: p.body || '',
+  }))
+);
+---
+
+<BaseLayout title="我的作品" description="作品集。">
+  {
+    isDev && (
+      <Fragment slot="actions">
+        <button type="button" id="btn-proj-edit" class="floating-pill-btn">编辑</button>
+      </Fragment>
+    )
+  }
+
+  <div class="page-shell">
+    <header class="subpage-hero reveal">
+      <span class="eyebrow">Projects</span>
+      <h1>我的作品</h1>
+    </header>
+
+    {
+      isDev && (
+        <div id="proj-edit-bar" class="cms-toolbar-bar" hidden>
+          <button type="button" id="btn-proj-add" class="btn btn-primary">+ 添加作品</button>
+        </div>
+      )
+    }
+
+    {
+      projects.length === 0 ? (
+        <div class="bento-card minimal-empty-card reveal">
+          <div class="empty-dot" aria-hidden="true"></div>
+          <h2>暂无作品</h2>
+          {isDev ? (
+            <button type="button" id="btn-proj-add-empty" class="btn btn-primary" style="margin-top:1.15rem;">
+              + 添加第一个作品
+            </button>
+          ) : (
+            <p>这里还没有展示作品。</p>
+          )}
+        </div>
+      ) : (
+        <>
+          <div class="controls-row">
+            <div class="pill-filters" role="tablist" aria-label="作品分类筛选">
+              {
+                categories.map((cat, idx) => (
+                  <button
+                    type="button"
+                    class:list={['filter-btn', idx === 0 && 'is-active']}
+                    data-project-filter={cat}
+                    role="tab"
+                    aria-selected={idx === 0 ? 'true' : 'false'}
+                  >
+                    {cat}
+                  </button>
+                ))
+              }
+            </div>
+            <span class="eyebrow" id="project-count">共 {projects.length} 个</span>
+          </div>
+
+          <div class="projects-bento-grid" id="projects-grid">
+            {
+              projects.map((project) => (
+                <div class="card-editable-wrap" data-category={project.data.category}>
+                  {isDev && (
+                    <div class="card-edit-bar" data-edit-only hidden>
+                      <button type="button" class="card-mini-btn" data-edit-proj={project.id}>编辑</button>
+                      <button type="button" class="card-mini-btn is-danger" data-del-proj={project.id}>删除</button>
+                    </div>
+                  )}
+                  <a
+                    href={withBase(`/projects/${project.id}`)}
+                    class="bento-card bento-card--interactive project-squircle"
+                  >
+                    <div class="project-squircle-cover">
+                      <img src={withBase(project.data.cover)} alt={project.data.title} loading="lazy" />
+                    </div>
+                    <div class="project-squircle-body">
+                      <div class="project-meta">
+                        <span class="project-meta-cat">{project.data.category}</span>
+                        <span>{project.data.year}</span>
+                      </div>
+                      <h2 class="project-title">{project.data.title}</h2>
+                      <p class="project-summary">{project.data.summary}</p>
+                      <div class="project-stack">
+                        {project.data.stack.map((tech) => <span class="tag">{tech}</span>)}
+                      </div>
+                    </div>
+                  </a>
+                </div>
+              ))
+            }
+          </div>
+          <div id="projects-empty" class="bento-card empty-state" hidden>该分类下暂无作品</div>
+        </>
+      )
+    }
+  </div>
+
+  {
+    isDev && (
+      <div id="proj-modal" class="cms-modal-backdrop" hidden>
+        <div class="cms-modal" role="dialog" aria-modal="true" aria-labelledby="proj-modal-title">
+          <div class="cms-modal-head">
+            <h2 id="proj-modal-title">添加作品</h2>
+            <button type="button" class="ds-close" id="proj-modal-close" aria-label="关闭">×</button>
+          </div>
+          <form id="proj-form" class="cms-modal-body">
+            <label class="cover-dropzone" style="min-height:110px;">
+              <img id="pf-cover-preview" alt="封面" hidden />
+              <span id="pf-cover-ph">+ 上传作品封面图（可留空用默认图）</span>
+              <input type="file" id="pf-cover-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+            </label>
+            <div class="cms-form-grid2">
+              <label class="ds-field"><span>作品名称 *</span><input id="pf-title" class="ds-input" required /></label>
+              <label class="ds-field"><span>年份</span><input id="pf-year" class="ds-input" placeholder="2026" /></label>
+            </div>
+            <div class="cms-form-grid2">
+              <label class="ds-field"><span>分类</span><input id="pf-cat" class="ds-input" placeholder="个人项目" /></label>
+              <label class="ds-field"><span>角色</span><input id="pf-role" class="ds-input" placeholder="独立创作" /></label>
+            </div>
+            <label class="ds-field"><span>一句话简介</span><input id="pf-summary" class="ds-input" /></label>
+            <label class="ds-field"><span>技术/标签（用逗号分隔）</span><input id="pf-stack" class="ds-input" placeholder="设计, Astro" /></label>
+            <div class="cms-form-grid2">
+              <label class="ds-field"><span>在线链接（可选）</span><input id="pf-link" type="url" class="ds-input" placeholder="https://..." /></label>
+              <label class="ds-field"><span>源码链接（可选）</span><input id="pf-repo" type="url" class="ds-input" placeholder="https://github.com/..." /></label>
+            </div>
+            <label class="ds-field"><span>详细介绍（支持 Markdown）</span><textarea id="pf-body" class="ds-input" rows="4"></textarea></label>
+          </form>
+          <div class="cms-modal-foot">
+            <button type="button" class="ds-btn" id="proj-modal-cancel" style="padding:0 16px;">取消</button>
+            <button type="button" class="ds-btn ds-btn-primary" id="proj-modal-save" style="padding:0 18px;">保存作品</button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  <script is:inline define:vars={{ projectsDataJson }}>
+    (() => {
+      // Category filter
+      const buttons = document.querySelectorAll('[data-project-filter]');
+      const wraps = document.querySelectorAll('#projects-grid .card-editable-wrap');
+      const countEl = document.getElementById('project-count');
+      const emptyEl = document.getElementById('projects-empty');
+
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const selected = btn.getAttribute('data-project-filter') || '全部';
+          buttons.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-selected', String(active));
+          });
+          let visible = 0;
+          wraps.forEach((w) => {
+            const show = selected === '全部' || w.getAttribute('data-category') === selected;
+            w.hidden = !show;
+            if (show) visible += 1;
+          });
+          if (countEl) countEl.textContent = `共 ${visible} 个`;
+          if (emptyEl) emptyEl.hidden = visible !== 0;
+        });
+      });
+
+      // Dev CMS modal
+      const editBtn = document.getElementById('btn-proj-edit');
+      const editBar = document.getElementById('proj-edit-bar');
+      const modal = document.getElementById('proj-modal');
+      if (!modal) return;
+
+      const list = JSON.parse(projectsDataJson || '[]');
+      let editing = false;
+      let originalSlug = '';
+      let coverUrl = '/images/project-1.svg';
+
+      const setCover = (url) => {
+        coverUrl = url || '/images/project-1.svg';
+        const img = document.getElementById('pf-cover-preview');
+        const ph = document.getElementById('pf-cover-ph');
+        if (img && ph) {
+          img.src = coverUrl;
+          img.hidden = !url;
+          ph.hidden = Boolean(url);
+        }
+      };
+
+      const openModal = (item) => {
+        originalSlug = item ? item.slug : '';
+        document.getElementById('proj-modal-title').textContent = item ? '编辑作品' : '添加作品';
+        document.getElementById('pf-title').value = item ? item.title : '';
+        document.getElementById('pf-year').value = item ? item.year : String(new Date().getFullYear());
+        document.getElementById('pf-cat').value = item ? item.category : '个人项目';
+        document.getElementById('pf-role').value = item ? item.role : '独立创作';
+        document.getElementById('pf-summary').value = item ? item.summary : '';
+        document.getElementById('pf-stack').value = item ? (item.stack || []).join(', ') : '';
+        document.getElementById('pf-link').value = item ? item.link : '';
+        document.getElementById('pf-repo').value = item ? item.repo : '';
+        document.getElementById('pf-body').value = item ? item.body : '';
+        setCover(item ? item.cover : '');
+        modal.hidden = false;
+      };
+
+      const closeModal = () => { modal.hidden = true; };
+
+      editBtn?.addEventListener('click', () => {
+        editing = !editing;
+        editBtn.textContent = editing ? '完成' : '编辑';
+        if (editBar) editBar.hidden = !editing;
+        document.querySelectorAll('[data-edit-only]').forEach((el) => { el.hidden = !editing; });
+      });
+
+      document.getElementById('btn-proj-add')?.addEventListener('click', () => openModal(null));
+      document.getElementById('btn-proj-add-empty')?.addEventListener('click', () => openModal(null));
+      document.getElementById('proj-modal-close')?.addEventListener('click', closeModal);
+      document.getElementById('proj-modal-cancel')?.addEventListener('click', closeModal);
+
+      document.getElementById('pf-cover-file')?.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          const res = await fetch('/__api/upload-image', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ dataUrl: reader.result, prefix: 'proj' }),
+          });
+          const data = await res.json();
+          if (res.ok && data.ok) setCover(data.url);
+          else window.showToast?.('图片上传失败');
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.addEventListener('click', async (e) => {
+        const eb = e.target.closest('[data-edit-proj]');
+        if (eb) {
+          const item = list.find((p) => p.slug === eb.getAttribute('data-edit-proj'));
+          if (item) openModal(item);
+          return;
+        }
+        const db = e.target.closest('[data-del-proj]');
+        if (db) {
+          const slug = db.getAttribute('data-del-proj');
+          if (!window.confirm('确定删除这个作品吗？')) return;
+          const res = await fetch('/__api/delete-project', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ slug }),
+          });
+          if (res.ok) window.location.reload();
+        }
+      });
+
+      document.getElementById('proj-modal-save')?.addEventListener('click', async () => {
+        const title = document.getElementById('pf-title').value.trim();
+        if (!title) return window.showToast?.('请填写作品名称');
+        const stack = document.getElementById('pf-stack').value
+          .split(/[,，]/).map((s) => s.trim()).filter(Boolean);
+        const res = await fetch('/__api/save-project', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            originalSlug,
+            title,
+            year: document.getElementById('pf-year').value.trim(),
+            category: document.getElementById('pf-cat').value.trim(),
+            role: document.getElementById('pf-role').value.trim(),
+            summary: document.getElementById('pf-summary').value.trim(),
+            stack,
+            link: document.getElementById('pf-link').value.trim(),
+            repo: document.getElementById('pf-repo').value.trim(),
+            cover: coverUrl,
+            body: document.getElementById('pf-body').value.trim(),
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) window.location.reload();
+        else window.showToast?.(data.error || '保存失败');
+      });
+    })();
+  </script>
+</BaseLayout>

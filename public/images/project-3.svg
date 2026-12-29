@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <rect width="800" height="600" fill="#EFE8DC"/>
+  <rect x="64" y="64" width="672" height="472" rx="14" fill="#FDFBF7" stroke="#C8BBA6" stroke-width="1.5"/>
+  <!-- Title header -->
+  <text x="116" y="132" font-family="Georgia, 'Songti SC', serif" font-size="28" font-weight="600" fill="#26211C">日常习惯花园 · Habit Garden</text>
+  <text x="116" y="164" font-family="monospace" font-size="13" letter-spacing="2" fill="#8A9A7B">WEEKLY RHYTHM TRACKER</text>
+  <!-- Botanical terracotta/sage grid heatmap -->
+  <g transform="translate(116, 206)">
+    <!-- Row 1 -->
+    <rect x="0" y="0" width="52" height="52" rx="10" fill="#8A9A7B"/>
+    <rect x="68" y="0" width="52" height="52" rx="10" fill="#B85D3B" fill-opacity="0.85"/>
+    <rect x="136" y="0" width="52" height="52" rx="10" fill="#C7D2BA"/>
+    <rect x="204" y="0" width="52" height="52" rx="10" fill="#6F8060"/>
+    <rect x="272" y="0" width="52" height="52" rx="10" fill="#EFE8DC"/>
+    <rect x="340" y="0" width="52" height="52" rx="10" fill="#8A9A7B"/>
+    <rect x="408" y="0" width="52" height="52" rx="10" fill="#D4805E"/>
+    <rect x="476" y="0" width="52" height="52" rx="10" fill="#6F8060"/>
+    <!-- Row 2 -->
+    <rect x="0" y="68" width="52" height="52" rx="10" fill="#C7D2BA"/>
+    <rect x="68" y="68" width="52" height="52" rx="10" fill="#6F8060"/>
+    <rect x="136" y="68" width="52" height="52" rx="10" fill="#8A9A7B"/>
+    <rect x="204" y="68" width="52" height="52" rx="10" fill="#EFE8DC"/>
+    <rect x="272" y="68" width="52" height="52" rx="10" fill="#D4805E"/>
+    <rect x="340" y="68" width="52" height="52" rx="10" fill="#C7D2BA"/>
+    <rect x="408" y="68" width="52" height="52" rx="10" fill="#6F8060"/>
+    <rect x="476" y="68" width="52" height="52" rx="10" fill="#8A9A7B"/>
+    <!-- Row 3 -->
+    <rect x="0" y="136" width="52" height="52" rx="10" fill="#B85D3B" fill-opacity="0.78"/>
+    <rect x="68" y="136" width="52" height="52" rx="10" fill="#EFE8DC"/>
+    <rect x="136" y="136" width="52" height="52" rx="10" fill="#6F8060"/>
+    <rect x="204" y="136" width="52" height="52" rx="10" fill="#8A9A7B"/>
+    <rect x="272" y="136" width="52" height="52" rx="10" fill="#C7D2BA"/>
+    <rect x="340" y="136" width="52" height="52" rx="10" fill="#B85D3B" fill-opacity="0.88"/>
+    <rect x="408" y="136" width="52" height="52" rx="10" fill="#8A9A7B"/>
+    <rect x="476" y="136" width="52" height="52" rx="10" fill="#EFE8DC"/>
+  </g>
+  <!-- Bottom gentle note -->
+  <line x1="116" y1="436" x2="684" y2="436" stroke="#E4DACB" stroke-width="1.5"/>
+  <circle cx="132" cy="472" r="10" fill="#8A9A7B"/>
+  <text x="154" y="478" font-family="Georgia, 'Songti SC', serif" font-size="16" fill="#6B6054">不追求连续不断，只在意每一次温柔的重启。</text>
+</svg>

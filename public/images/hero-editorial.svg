@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" fill="none">
+  <defs>
+    <linearGradient id="paperBg" x1="0" y1="0" x2="800" y2="1000" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EFE8DC"/>
+      <stop offset="100%" stop-color="#E5DAC8"/>
+    </linearGradient>
+    <linearGradient id="sunGlow" x1="400" y1="160" x2="400" y2="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D78E6B"/>
+      <stop offset="100%" stop-color="#B85D3B"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#paperBg)"/>
+  <!-- Subtle editorial frame -->
+  <rect x="44" y="44" width="712" height="912" stroke="#C8BBA6" stroke-width="1.5"/>
+  <line x1="44" y1="112" x2="756" y2="112" stroke="#C8BBA6" stroke-width="1"/>
+  <text x="72" y="88" font-family="Georgia, serif" font-size="18" letter-spacing="4" fill="#6B6054">STUDIO JOURNAL</text>
+  <text x="728" y="88" text-anchor="end" font-family="monospace" font-size="16" letter-spacing="2" fill="#B85D3B">NO. 04</text>
+
+  <!-- Arch window with morning sun -->
+  <path d="M180 680V390C180 268.5 278.5 170 400 170C521.5 170 620 268.5 620 390V680H180Z" fill="#F7F3EC" stroke="#C8BBA6" stroke-width="2"/>
+  <path d="M210 680V394C210 289.1 295.1 204 400 204C504.9 204 590 289.1 590 394V680H210Z" fill="#EDE4D4"/>
+  <!-- Soft sun disk -->
+  <circle cx="445" cy="365" r="96" fill="url(#sunGlow)" fill-opacity="0.88"/>
+  <!-- Diagonal morning light beams -->
+  <path d="M210 490L590 395V680H210V490Z" fill="#F7F3EC" fill-opacity="0.52"/>
+  <path d="M210 560L590 470V680H210V560Z" fill="#E6D8C2" fill-opacity="0.65"/>
+
+  <!-- Botanical vase & olive branch -->
+  <path d="M350 680C350 625 362 590 368 565H432C438 590 450 625 450 680H350Z" fill="#B85D3B"/>
+  <path d="M368 565H432L426 540H374L368 565Z" fill="#9D4C2E"/>
+  <rect x="358" y="534" width="84" height="8" rx="4" fill="#B85D3B"/>
+  <!-- Stems -->
+  <path d="M400 540C398 465 372 410 315 340" stroke="#4E5B42" stroke-width="4" stroke-linecap="round"/>
+  <path d="M400 540C410 460 442 405 495 352" stroke="#4E5B42" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M396 540C392 440 404 375 390 290" stroke="#4E5B42" stroke-width="3" stroke-linecap="round"/>
+  <!-- Sage leaves -->
+  <ellipse cx="342" cy="402" rx="34" ry="13" transform="rotate(-38 342 402)" fill="#7D906D"/>
+  <ellipse cx="305" cy="368" rx="28" ry="11" transform="rotate(-62 305 368)" fill="#8A9A7B"/>
+  <ellipse cx="366" cy="442" rx="30" ry="11" transform="rotate(-18 366 442)" fill="#6E7F5E"/>
+  <ellipse cx="330" cy="322" rx="24" ry="10" transform="rotate(-12 330 322)" fill="#8A9A7B"/>
+  <ellipse cx="456" cy="410" rx="32" ry="12" transform="rotate(32 456 410)" fill="#7D906D"/>
+  <ellipse cx="488" cy="374" rx="28" ry="11" transform="rotate(52 488 374)" fill="#8A9A7B"/>
+  <ellipse cx="436" cy="452" rx="26" ry="10" transform="rotate(14 436 452)" fill="#6E7F5E"/>
+  <ellipse cx="390" cy="316" rx="26" ry="10" transform="rotate(-78 390 316)" fill="#7D906D"/>
+  <ellipse cx="412" cy="348" rx="22" ry="9" transform="rotate(26 412 348)" fill="#8A9A7B"/>
+
+  <!-- Desk surface & stacked books -->
+  <line x1="110" y1="680" x2="690" y2="680" stroke="#26211C" stroke-opacity="0.25" stroke-width="2"/>
+  <rect x="190" y="680" width="165" height="28" rx="3" fill="#26211C" fill-opacity="0.88"/>
+  <rect x="206" y="656" width="132" height="24" rx="3" fill="#F7F3EC" stroke="#C8BBA6" stroke-width="1.5"/>
+  <!-- Coffee cup -->
+  <path d="M510 644H574V668C574 679 565 688 554 688H530C519 688 510 679 510 668V644Z" fill="#FDFBF7" stroke="#6B6054" stroke-width="2"/>
+  <path d="M574 650H584C591 650 596 655 596 662C596 669 591 674 584 674H574" stroke="#6B6054" stroke-width="2"/>
+  <path d="M530 628C526 618 534 612 530 602" stroke="#B85D3B" stroke-opacity="0.6" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M550 630C546 620 554 614 550 604" stroke="#B85D3B" stroke-opacity="0.45" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- Editorial caption inside poster -->
+  <line x1="120" y1="775" x2="680" y2="775" stroke="#C8BBA6" stroke-width="1"/>
+  <text x="400" y="838" text-anchor="middle" font-family="Georgia, 'Songti SC', serif" font-size="34" fill="#26211C" letter-spacing="4">静心阅读 · 持续记录</text>
+  <text x="400" y="886" text-anchor="middle" font-family="Georgia, serif" font-size="16" font-style="italic" fill="#6B6054" letter-spacing="1.5">Slow Reading, Thoughtful Making &amp; Quiet Notes</text>
+</svg>

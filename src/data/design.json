@@ -1,0 +1,42 @@
+{
+  "preset": "sea-salt",
+  "nickname": "Rusu",
+  "greetingSub": "",
+  "musicTitle": "Warm Piano",
+  "avatar": "/images/avatar.jpg",
+  "coverArt": "/images/desk-collage.svg",
+  "accentColor": "#4c6e91",
+  "bgColor": "#edf1f5",
+  "orbColors": [
+    "#a9c5e0",
+    "#b5d4d0",
+    "#cfd7e8",
+    "#9cb8d4"
+  ],
+  "orbIntensity": 0.6,
+  "bgPattern": "grid",
+  "patternOpacity": 0.14,
+  "cardRadius": 28,
+  "cardOpacity": 0.66,
+  "cardBlur": 24,
+  "fontStyle": "serif",
+  "widgets": {
+    "art": true,
+    "latestPost": true,
+    "randomShare": true,
+    "clock": true,
+    "calendar": true,
+    "music": true,
+    "like": true,
+    "social": true
+  },
+  "socials": {
+    "github": "",
+    "bilibili": "",
+    "xiaohongshu": "",
+    "douyin": "",
+    "weibo": "",
+    "email": "3068503628@qq.com",
+    "wechat": ""
+  }
+}

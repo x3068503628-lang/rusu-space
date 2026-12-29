@@ -1,0 +1,449 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+const isDev = import.meta.env.DEV;
+const today = new Date().toISOString().slice(0, 10);
+---
+
+<BaseLayout title="写文章" description="本地 Markdown 双栏写作台。">
+  {
+    isDev && (
+      <Fragment slot="actions">
+        <label class="floating-pill-btn" style="cursor:pointer;" title="导入本地 .md 文件">
+          <span>导入 MD</span>
+          <input type="file" id="md-import-input" accept=".md,.markdown,.txt" hidden />
+        </label>
+        <button type="button" id="btn-toggle-preview" class="floating-pill-btn">
+          预览
+        </button>
+        <button type="button" id="btn-delete-post" class="floating-pill-btn" style="color:var(--rose);" hidden>
+          删除
+        </button>
+        <button type="button" id="btn-publish-post" class="floating-pill-btn floating-pill-accent">
+          发布文章
+        </button>
+      </Fragment>
+    )
+  }
+
+  <div class="write-shell">
+    {
+      !isDev ? (
+        <div class="bento-card minimal-empty-card reveal">
+          <div class="empty-dot" aria-hidden="true"></div>
+          <h2>写作台仅在本地预览可用</h2>
+          <p>运行 <code>npm run dev</code> 后即可在浏览器中撰写和发布文章。</p>
+          <a href="/blog" class="btn btn-primary" style="margin-top:1.25rem;">返回文章列表</a>
+        </div>
+      ) : (
+        <div class="write-grid reveal">
+          <!-- Left Main Editor Card -->
+          <section class="bento-card write-main-card">
+            <input
+              type="text"
+              id="post-title"
+              class="write-title-input"
+              placeholder="输入文章标题…"
+              maxlength="120"
+            />
+
+            <div class="write-slug-row">
+              <span>/blog/</span>
+              <input
+                type="text"
+                id="post-slug"
+                class="write-slug-input"
+                placeholder="英文或拼音链接后缀（留空自动生成）"
+                maxlength="64"
+              />
+            </div>
+
+            <textarea
+              id="post-body"
+              class="write-textarea"
+              placeholder="在这里开始用 Markdown 写作…&#10;&#10;## 小标题&#10;支持 **加粗**、*斜体*、> 引用、列表、代码块和插入图片。"
+            ></textarea>
+
+            <div id="post-preview" class="write-preview prose" hidden></div>
+          </section>
+
+          <!-- Right Sticky Metadata Sidebar -->
+          <aside class="write-sidebar">
+            <section class="bento-card write-side-card">
+              <div class="write-side-title">封面图</div>
+              <label class="cover-dropzone" id="cover-dropzone">
+                <img id="cover-preview-img" alt="封面预览" hidden />
+                <span id="cover-placeholder">+ 点击上传封面图</span>
+                <input type="file" id="cover-file-input" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+              </label>
+              <button type="button" id="cover-clear-btn" class="ds-btn" style="height:32px;font-size:0.76rem;" hidden>
+                移除封面图
+              </button>
+            </section>
+
+            <section class="bento-card write-side-card">
+              <div class="write-side-title">文章信息</div>
+
+              <label class="ds-field">
+                <span>摘要</span>
+                <textarea id="post-desc" class="ds-input" rows="3" placeholder="一句话介绍这篇文章…" maxlength="260"></textarea>
+              </label>
+
+              <label class="ds-field">
+                <span>分类</span>
+                <input type="text" id="post-category" class="ds-input" list="cat-suggestions" placeholder="随笔" value="随笔" maxlength="32" />
+                <datalist id="cat-suggestions">
+                  <option value="随笔"></option>
+                  <option value="笔记"></option>
+                  <option value="阅读"></option>
+                  <option value="设计"></option>
+                  <option value="技术"></option>
+                  <option value="生活"></option>
+                </datalist>
+              </label>
+
+              <div class="ds-field">
+                <span>标签（回车添加）</span>
+                <input type="text" id="post-tag-input" class="ds-input" placeholder="输入标签按回车" maxlength="20" />
+                <div class="tag-chips" id="post-tags-wrap"></div>
+              </div>
+
+              <label class="ds-field">
+                <span>日期</span>
+                <input type="date" id="post-date" class="ds-input" value={today} />
+              </label>
+
+              <label class="ds-toggle-row" style="margin-top:2px;">
+                <span>存为草稿（不公开）</span>
+                <input type="checkbox" id="post-draft" />
+              </label>
+            </section>
+
+            <section class="bento-card write-side-card">
+              <div class="write-side-title">插入正文图片</div>
+              <label class="ds-upload-btn">
+                <span>+ 上传本地图片并插入</span>
+                <input type="file" id="body-img-input" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+              </label>
+              <div class="cms-inline-row">
+                <input type="url" id="body-img-url" class="ds-input" placeholder="或粘贴图片链接…" />
+                <button type="button" id="body-img-insert" class="ds-btn" style="padding:0 12px;height:36px;">插入</button>
+              </div>
+            </section>
+          </aside>
+        </div>
+      )
+    }
+  </div>
+
+  {
+    isDev && (
+      <script is:inline>
+        (() => {
+          const titleEl = document.getElementById('post-title');
+          const slugEl = document.getElementById('post-slug');
+          const bodyEl = document.getElementById('post-body');
+          const previewEl = document.getElementById('post-preview');
+          const descEl = document.getElementById('post-desc');
+          const catEl = document.getElementById('post-category');
+          const tagInput = document.getElementById('post-tag-input');
+          const tagsWrap = document.getElementById('post-tags-wrap');
+          const dateEl = document.getElementById('post-date');
+          const draftEl = document.getElementById('post-draft');
+          const coverImg = document.getElementById('cover-preview-img');
+          const coverPh = document.getElementById('cover-placeholder');
+          const coverClear = document.getElementById('cover-clear-btn');
+          const publishBtn = document.getElementById('btn-publish-post');
+          const deleteBtn = document.getElementById('btn-delete-post');
+          const togglePreviewBtn = document.getElementById('btn-toggle-preview');
+
+          let tags = [];
+          let coverUrl = '';
+          let originalSlug = '';
+          let isPreview = false;
+
+          function escapeHtml(s) {
+            return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          }
+
+          function renderMarkdown(md) {
+            const lines = String(md || '').split(/\r?\n/);
+            let html = '';
+            let inCode = false;
+            let inList = false;
+            const closeList = () => { if (inList) { html += '</ul>'; inList = false; } };
+
+            for (const raw of lines) {
+              if (raw.trim().startsWith('```')) {
+                closeList();
+                if (!inCode) { html += '<pre><code>'; inCode = true; }
+                else { html += '</code></pre>'; inCode = false; }
+                continue;
+              }
+              if (inCode) { html += `${escapeHtml(raw)}\n`; continue; }
+
+              const line = raw.trim();
+              if (!line) { closeList(); continue; }
+              if (line === '---') { closeList(); html += '<hr />'; continue; }
+
+              const inline = (txt) => escapeHtml(txt)
+                .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" style="border-radius:12px;margin:1rem 0;" />')
+                .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+                .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+                .replace(/`([^`]+)`/g, '<code>$1</code>');
+
+              if (line.startsWith('### ')) { closeList(); html += `<h3>${inline(line.slice(4))}</h3>`; }
+              else if (line.startsWith('## ')) { closeList(); html += `<h2>${inline(line.slice(3))}</h2>`; }
+              else if (line.startsWith('# ')) { closeList(); html += `<h2>${inline(line.slice(2))}</h2>`; }
+              else if (line.startsWith('> ')) { closeList(); html += `<blockquote><p>${inline(line.slice(2))}</p></blockquote>`; }
+              else if (/^[-*]\s+/.test(line)) {
+                if (!inList) { html += '<ul>'; inList = true; }
+                html += `<li>${inline(line.replace(/^[-*]\s+/, ''))}</li>`;
+              } else {
+                closeList();
+                html += `<p>${inline(line)}</p>`;
+              }
+            }
+            closeList();
+            if (inCode) html += '</code></pre>';
+            return html || '<p style="color:var(--ink-muted);">正文为空</p>';
+          }
+
+          function renderTags() {
+            if (!tagsWrap) return;
+            tagsWrap.innerHTML = tags.map((t, i) => `
+              <span class="tag-chip">#${escapeHtml(t)} <button type="button" data-rm-tag="${i}" aria-label="移除">×</button></span>
+            `).join('');
+          }
+
+          function setCover(url) {
+            coverUrl = url || '';
+            if (coverImg && coverPh && coverClear) {
+              coverImg.src = coverUrl;
+              coverImg.hidden = !coverUrl;
+              coverPh.hidden = Boolean(coverUrl);
+              coverClear.hidden = !coverUrl;
+            }
+          }
+
+          async function uploadImage(file, prefix) {
+            return new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = async () => {
+                try {
+                  const res = await fetch('/__api/upload-image', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ dataUrl: reader.result, prefix }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok || !data.ok) throw new Error(data.error || '上传失败');
+                  resolve(data.url);
+                } catch (err) {
+                  reject(err);
+                }
+              };
+              reader.readAsDataURL(file);
+            });
+          }
+
+          // Tag input
+          tagInput?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              const v = tagInput.value.trim();
+              if (v && !tags.includes(v)) {
+                tags.push(v);
+                renderTags();
+              }
+              tagInput.value = '';
+            }
+          });
+          tagsWrap?.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-rm-tag]');
+            if (!btn) return;
+            tags.splice(Number(btn.getAttribute('data-rm-tag')), 1);
+            renderTags();
+          });
+
+          // Cover upload
+          document.getElementById('cover-file-input')?.addEventListener('change', async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+              const url = await uploadImage(file, 'cover');
+              setCover(url);
+              window.showToast?.('封面图已上传');
+            } catch (err) {
+              window.showToast?.(err.message || '封面上传失败');
+            }
+          });
+          coverClear?.addEventListener('click', () => setCover(''));
+
+          // Insert image into body
+          const insertAtCursor = (snippet) => {
+            if (!bodyEl) return;
+            const start = bodyEl.selectionStart || bodyEl.value.length;
+            const end = bodyEl.selectionEnd || start;
+            bodyEl.value = bodyEl.value.slice(0, start) + snippet + bodyEl.value.slice(end);
+            bodyEl.focus();
+          };
+
+          document.getElementById('body-img-input')?.addEventListener('change', async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+              const url = await uploadImage(file, 'post');
+              insertAtCursor(`\n![插图](${url})\n`);
+              window.showToast?.('图片已插入正文');
+            } catch (err) {
+              window.showToast?.(err.message || '上传失败');
+            }
+          });
+
+          document.getElementById('body-img-insert')?.addEventListener('click', () => {
+            const urlEl = document.getElementById('body-img-url');
+            const val = urlEl?.value?.trim();
+            if (!val) return;
+            insertAtCursor(`\n![插图](${val})\n`);
+            urlEl.value = '';
+          });
+
+          // Import local .md file
+          document.getElementById('md-import-input')?.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              const raw = String(reader.result || '');
+              const m = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+              if (m) {
+                const body = m[2].trimStart();
+                if (bodyEl) bodyEl.value = body;
+                m[1].split(/\r?\n/).forEach((line) => {
+                  const kv = line.match(/^([a-zA-Z0-9_]+):\s*(.*)$/);
+                  if (!kv) return;
+                  const val = kv[2].trim().replace(/^["']|["']$/g, '');
+                  if (kv[1] === 'title' && titleEl) titleEl.value = val;
+                  if (kv[1] === 'description' && descEl) descEl.value = val;
+                  if (kv[1] === 'category' && catEl) catEl.value = val;
+                  if (kv[1] === 'pubDate' && /^\d{4}-\d{2}-\d{2}/.test(val) && dateEl) dateEl.value = val.slice(0, 10);
+                });
+              } else if (bodyEl) {
+                bodyEl.value = raw;
+              }
+              if (titleEl && !titleEl.value) {
+                titleEl.value = file.name.replace(/\.(md|markdown|txt)$/i, '');
+              }
+              window.showToast?.('已导入 Markdown 文件');
+            };
+            reader.readAsText(file);
+          });
+
+          // Toggle preview
+          togglePreviewBtn?.addEventListener('click', () => {
+            isPreview = !isPreview;
+            togglePreviewBtn.textContent = isPreview ? '继续编辑' : '预览';
+            if (bodyEl && previewEl) {
+              bodyEl.hidden = isPreview;
+              previewEl.hidden = !isPreview;
+              if (isPreview) previewEl.innerHTML = renderMarkdown(bodyEl.value);
+            }
+          });
+
+          // Load existing article when editing ?edit=<slug>
+          const params = new URLSearchParams(window.location.search);
+          const editSlug = params.get('edit');
+          if (editSlug) {
+            fetch(`/__api/post?slug=${encodeURIComponent(editSlug)}`)
+              .then((r) => r.json())
+              .then((res) => {
+                if (!res.ok) throw new Error(res.error);
+                originalSlug = res.slug;
+                if (slugEl) slugEl.value = res.slug;
+                if (titleEl) titleEl.value = res.data.title || '';
+                if (descEl) descEl.value = res.data.description || '';
+                if (catEl) catEl.value = res.data.category || '随笔';
+                if (dateEl && res.data.pubDate) dateEl.value = String(res.data.pubDate).slice(0, 10);
+                if (draftEl) draftEl.checked = Boolean(res.data.draft);
+                if (Array.isArray(res.data.tags)) { tags = res.data.tags; renderTags(); }
+                if (res.data.cover) setCover(res.data.cover);
+                if (bodyEl) bodyEl.value = res.body || '';
+                if (deleteBtn) deleteBtn.hidden = false;
+                if (publishBtn) publishBtn.textContent = '保存修改';
+              })
+              .catch(() => window.showToast?.('读取文章失败'));
+          }
+
+          // Publish / Save
+          publishBtn?.addEventListener('click', async () => {
+            const title = titleEl?.value?.trim();
+            if (!title) {
+              window.showToast?.('请先填写文章标题');
+              titleEl?.focus();
+              return;
+            }
+            publishBtn.disabled = true;
+            try {
+              const res = await fetch('/__api/save-post', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  originalSlug,
+                  slug: slugEl?.value?.trim() || '',
+                  title,
+                  description: descEl?.value?.trim() || '',
+                  category: catEl?.value?.trim() || '随笔',
+                  tags,
+                  pubDate: dateEl?.value || '',
+                  cover: coverUrl,
+                  draft: Boolean(draftEl?.checked),
+                  body: bodyEl?.value || '',
+                }),
+              });
+              const data = await res.json();
+              if (!res.ok || !data.ok) throw new Error(data.error || '发布失败');
+              window.showToast?.(data.draft ? '已保存草稿' : '发布成功，正在同步文章…');
+              if (data.draft) {
+                setTimeout(() => { window.location.href = '/blog'; }, 400);
+              } else {
+                const targetUrl = `/blog/${data.slug}`;
+                let ready = false;
+                for (let i = 0; i < 16; i++) {
+                  try {
+                    const check = await fetch(targetUrl, { cache: 'no-store' });
+                    if (check.ok) { ready = true; break; }
+                  } catch {}
+                  await new Promise((r) => setTimeout(r, 250));
+                }
+                window.location.href = ready ? targetUrl : '/blog';
+              }
+            } catch (err) {
+              window.showToast?.(err.message || '发布失败');
+            } finally {
+              publishBtn.disabled = false;
+            }
+          });
+
+          // Delete current post
+          deleteBtn?.addEventListener('click', async () => {
+            if (!originalSlug) return;
+            if (!window.confirm('确定删除这篇文章吗？删除后无法恢复。')) return;
+            try {
+              const res = await fetch('/__api/delete-posts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ slugs: [originalSlug] }),
+              });
+              const data = await res.json();
+              if (!res.ok || !data.ok) throw new Error(data.error);
+              window.location.href = '/blog';
+            } catch {
+              window.showToast?.('删除失败');
+            }
+          });
+        })();
+      </script>
+    )
+  }
+</BaseLayout>

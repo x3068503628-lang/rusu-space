@@ -1,0 +1,270 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { withBase } from '../../utils/url';
+
+const isDev = import.meta.env.DEV;
+const posts = (await getCollection('blog'))
+  .filter((post) => !post.data.draft)
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+
+function groupBy<T>(items: T[], keyFn: (item: T) => string) {
+  const map = new Map<string, T[]>();
+  items.forEach((item) => {
+    const key = keyFn(item);
+    const list = map.get(key) ?? [];
+    list.push(item);
+    map.set(key, list);
+  });
+  return Array.from(map.entries());
+}
+
+const byYear = groupBy(posts, (p) => `${p.data.pubDate.getFullYear()} 年`);
+const byCategory = groupBy(posts, (p) => p.data.category);
+const fmtMMDD = (d: Date) =>
+  `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+---
+
+<BaseLayout title="近期文章" description="文章归档。">
+  {
+    isDev && (
+      <Fragment slot="actions">
+        <a href="/write" class="floating-pill-btn">写文章</a>
+        {posts.length > 0 && (
+          <button type="button" id="btn-blog-manage" class="floating-pill-btn">管理</button>
+        )}
+      </Fragment>
+    )
+  }
+
+  <div class="page-shell-narrow">
+    <header class="subpage-hero reveal">
+      <span class="eyebrow">Journal</span>
+      <h1>近期文章</h1>
+    </header>
+
+    {
+      posts.length === 0 ? (
+        <div class="bento-card minimal-empty-card reveal">
+          <div class="empty-dot" aria-hidden="true"></div>
+          <h2>暂无文章</h2>
+          {isDev ? (
+            <a href="/write" class="btn btn-primary" style="margin-top:1.15rem;">去写第一篇文章</a>
+          ) : (
+            <p>这里还没有发布文章。</p>
+          )}
+        </div>
+      ) : (
+        <>
+          <div id="blog-manage-bar" class="cms-toolbar-bar" hidden>
+            <button type="button" id="btn-select-all" class="ds-btn" style="padding:0 14px;height:34px;">全选</button>
+            <button type="button" id="btn-delete-selected" class="ds-btn btn-danger" style="padding:0 14px;height:34px;border-color:transparent;">
+              删除已选（0）
+            </button>
+            <button type="button" id="btn-manage-cancel" class="ds-btn" style="padding:0 14px;height:34px;">取消</button>
+          </div>
+
+          <div class="controls-row">
+            <div class="segmented" role="tablist" aria-label="归档视图切换">
+              <button type="button" class="seg-btn is-active" data-view-mode="year" role="tab" aria-selected="true">
+                按年份
+              </button>
+              <button type="button" class="seg-btn" data-view-mode="category" role="tab" aria-selected="false">
+                按分类
+              </button>
+            </div>
+
+            <label class="search-box">
+              <span class="sr-only">搜索文章</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="M20 20l-3.5-3.5"></path>
+              </svg>
+              <input
+                type="search"
+                id="blog-search"
+                class="search-input"
+                placeholder="搜索标题或标签…"
+                autocomplete="off"
+              />
+            </label>
+          </div>
+
+          <div id="view-year" class="timeline-groups">
+            {
+              byYear.map(([label, items]) => (
+                <section class="bento-card timeline-group-card" data-group>
+                  <div class="timeline-group-head">
+                    <h2 class="timeline-group-title">{label}</h2>
+                    <span class="timeline-group-count" data-group-count>{items.length} 篇</span>
+                  </div>
+                  <div class="timeline-rows">
+                    {items.map((post) => {
+                      const searchStr = `${post.data.title} ${post.data.description} ${post.data.category} ${post.data.tags.join(' ')}`.toLowerCase();
+                      return (
+                        <div style="display:flex;align-items:center;gap:8px;" data-post-row-wrap>
+                          {isDev && (
+                            <input
+                              type="checkbox"
+                              class="cms-check"
+                              data-post-check={post.id}
+                              aria-label={`选择 ${post.data.title}`}
+                              hidden
+                            />
+                          )}
+                          <a href={withBase(`/blog/${post.id}`)} class="timeline-row" data-search={searchStr} style="flex:1;">
+                            <span class="tl-date">{fmtMMDD(post.data.pubDate)}</span>
+                            <span class="tl-rail" aria-hidden="true"><span class="tl-dot"></span></span>
+                            <span class="tl-title">{post.data.title}</span>
+                            <span class="tl-tags">
+                              <span class="tag tag-accent">#{post.data.category}</span>
+                              {post.data.tags[0] && <span class="tag">#{post.data.tags[0]}</span>}
+                            </span>
+                          </a>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))
+            }
+          </div>
+
+          <div id="view-category" class="timeline-groups" hidden>
+            {
+              byCategory.map(([label, items]) => (
+                <section class="bento-card timeline-group-card" data-group>
+                  <div class="timeline-group-head">
+                    <h2 class="timeline-group-title">{label}</h2>
+                    <span class="timeline-group-count" data-group-count>{items.length} 篇</span>
+                  </div>
+                  <div class="timeline-rows">
+                    {items.map((post) => {
+                      const searchStr = `${post.data.title} ${post.data.description} ${post.data.category} ${post.data.tags.join(' ')}`.toLowerCase();
+                      return (
+                        <a href={withBase(`/blog/${post.id}`)} class="timeline-row" data-search={searchStr}>
+                          <span class="tl-date">{fmtMMDD(post.data.pubDate)}</span>
+                          <span class="tl-rail" aria-hidden="true"><span class="tl-dot"></span></span>
+                          <span class="tl-title">{post.data.title}</span>
+                          <span class="tl-tags">
+                            {post.data.tags.slice(0, 2).map((t) => <span class="tag">#{t}</span>)}
+                          </span>
+                        </a>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))
+            }
+          </div>
+
+          <div id="blog-empty" class="bento-card empty-state" hidden>
+            没有找到匹配的文章
+          </div>
+
+          <script is:inline>
+            (() => {
+              const modeBtns = document.querySelectorAll('[data-view-mode]');
+              const viewYear = document.getElementById('view-year');
+              const viewCat = document.getElementById('view-category');
+              const input = document.getElementById('blog-search');
+              const emptyEl = document.getElementById('blog-empty');
+              let mode = 'year';
+
+              function applyFilter() {
+                const keyword = (input ? input.value : '').trim().toLowerCase();
+                const activeContainer = mode === 'year' ? viewYear : viewCat;
+                if (!activeContainer) return;
+
+                let totalVisible = 0;
+                activeContainer.querySelectorAll('[data-group]').forEach((group) => {
+                  const rows = group.querySelectorAll('.timeline-row');
+                  let groupVisible = 0;
+                  rows.forEach((row) => {
+                    const show = !keyword || (row.getAttribute('data-search') || '').includes(keyword);
+                    const wrap = row.closest('[data-post-row-wrap]');
+                    if (wrap) wrap.hidden = !show;
+                    else row.hidden = !show;
+                    if (show) groupVisible += 1;
+                  });
+                  group.hidden = groupVisible === 0;
+                  const cnt = group.querySelector('[data-group-count]');
+                  if (cnt) cnt.textContent = `${groupVisible} 篇`;
+                  totalVisible += groupVisible;
+                });
+
+                if (emptyEl) emptyEl.hidden = totalVisible !== 0;
+              }
+
+              modeBtns.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                  mode = btn.getAttribute('data-view-mode') || 'year';
+                  modeBtns.forEach((b) => {
+                    const active = b === btn;
+                    b.classList.toggle('is-active', active);
+                    b.setAttribute('aria-selected', String(active));
+                  });
+                  if (viewYear) viewYear.hidden = mode !== 'year';
+                  if (viewCat) viewCat.hidden = mode !== 'category';
+                  applyFilter();
+                });
+              });
+
+              if (input) input.addEventListener('input', applyFilter);
+
+              // Batch manage (DEV only)
+              const manageBtn = document.getElementById('btn-blog-manage');
+              const manageBar = document.getElementById('blog-manage-bar');
+              const cancelBtn = document.getElementById('btn-manage-cancel');
+              const selectAllBtn = document.getElementById('btn-select-all');
+              const delBtn = document.getElementById('btn-delete-selected');
+              const checks = () => Array.from(document.querySelectorAll('[data-post-check]'));
+
+              const updateDelCount = () => {
+                const count = checks().filter((c) => c.checked).length;
+                if (delBtn) delBtn.textContent = `删除已选（${count}）`;
+              };
+
+              const setManaging = (on) => {
+                if (manageBar) manageBar.hidden = !on;
+                checks().forEach((c) => {
+                  c.hidden = !on;
+                  if (!on) c.checked = false;
+                });
+                updateDelCount();
+              };
+
+              manageBtn?.addEventListener('click', () => setManaging(true));
+              cancelBtn?.addEventListener('click', () => setManaging(false));
+              document.addEventListener('change', (e) => {
+                if (e.target.matches?.('[data-post-check]')) updateDelCount();
+              });
+              selectAllBtn?.addEventListener('click', () => {
+                const list = checks();
+                const allChecked = list.every((c) => c.checked);
+                list.forEach((c) => { c.checked = !allChecked; });
+                updateDelCount();
+              });
+              delBtn?.addEventListener('click', async () => {
+                const slugs = checks().filter((c) => c.checked).map((c) => c.getAttribute('data-post-check'));
+                if (slugs.length === 0) return window.showToast?.('请先勾选要删除的文章');
+                if (!window.confirm(`确定删除选中的 ${slugs.length} 篇文章吗？`)) return;
+                const res = await fetch('/__api/delete-posts', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ slugs }),
+                });
+                const data = await res.json();
+                if (res.ok && data.ok) {
+                  window.location.reload();
+                } else {
+                  window.showToast?.('删除失败');
+                }
+              });
+            })();
+          </script>
+        </>
+      )
+    }
+  </div>
+</BaseLayout>

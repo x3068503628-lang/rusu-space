@@ -1,0 +1,177 @@
+---
+import '../styles/global.css';
+import FloatingNav from '../components/FloatingNav.astro';
+import DesignStudio from '../components/DesignStudio.astro';
+import { SITE } from '../data/site';
+import design from '../data/design.json';
+import { withBase } from '../utils/url';
+
+interface Props {
+  title?: string;
+  description?: string;
+  isHome?: boolean;
+}
+
+const { title, description = SITE.description, isHome = false } = Astro.props;
+const displayName = design.nickname || SITE.title;
+const pageTitle = title ? `${title} · ${displayName}` : displayName;
+const year = new Date().getFullYear();
+
+// Build initial CSS custom properties from src/data/design.json (zero FOUC)
+const designVarsCss = `
+:root {
+  --radius-card: ${design.cardRadius}px;
+  --card-blur: ${design.cardBlur}px;
+  --orb-intensity: ${design.orbIntensity};
+  --pattern-opacity: ${design.patternOpacity};
+}
+:root:not([data-theme='dark']) {
+  --bg: ${design.bgColor};
+  --bg-card: rgba(255, 253, 249, ${design.cardOpacity});
+  --accent: ${design.accentColor};
+  --accent-soft: color-mix(in srgb, ${design.accentColor} 12%, transparent);
+  --accent-grad: linear-gradient(135deg, color-mix(in srgb, ${design.accentColor} 84%, #fff), ${design.accentColor});
+  --orb-1: ${design.orbColors[0] ?? '#f2c68a'};
+  --orb-2: ${design.orbColors[1] ?? '#92b898'};
+  --orb-3: ${design.orbColors[2] ?? '#94aece'};
+  --orb-4: ${design.orbColors[3] ?? '#e4a286'};
+}
+`.trim();
+---
+
+<!doctype html>
+<html lang="zh-CN" data-bg-pattern={design.bgPattern} data-font-style={design.fontStyle}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={`${displayName} RSS`}
+      href={withBase('/rss.xml')}
+    />
+    <style id="design-vars" is:inline set:html={designVarsCss}></style>
+    <!-- Prevent theme flash on first paint -->
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem('theme');
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const theme = saved === 'light' || saved === 'dark' ? saved : prefersDark ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      })();
+    </script>
+  </head>
+  <body class:list={[isHome && 'is-home']}>
+    <div class="ambient-bg" aria-hidden="true">
+      <span class="ambient-orb orb-apricot"></span>
+      <span class="ambient-orb orb-sage"></span>
+      <span class="ambient-orb orb-slate"></span>
+      <span class="ambient-orb orb-blush"></span>
+      <span class="ambient-grid"></span>
+    </div>
+
+    <slot name="top" />
+    <FloatingNav homeOnlyMobile={isHome}>
+      <slot name="actions" slot="actions" />
+    </FloatingNav>
+
+    <main id="main-content" class:list={[isHome ? 'home-main' : 'subpage-main']}>
+      <slot />
+    </main>
+
+    {
+      !isHome && (
+        <footer class="mini-footer">
+          <span>© {year} <span data-bind-nickname>{displayName}</span></span>
+          <span aria-hidden="true">·</span>
+          <a href={withBase('/rss.xml')}>RSS</a>
+          <span aria-hidden="true">·</span>
+          <a href={withBase('/')}>回到首页</a>
+        </footer>
+      )
+    }
+
+    {import.meta.env.DEV && <DesignStudio design={design} />}
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script is:inline>
+      (() => {
+        let toastTimer;
+        window.showToast = (message) => {
+          const el = document.getElementById('toast');
+          if (!el) return;
+          el.textContent = message;
+          el.classList.add('is-visible');
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => {
+            el.classList.remove('is-visible');
+          }, 2200);
+        };
+
+        document.addEventListener('click', (event) => {
+          const themeBtn = event.target.closest('[data-theme-toggle]');
+          if (themeBtn) {
+            const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+            const next = current === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', next);
+            try {
+              localStorage.setItem('theme', next);
+            } catch {}
+            window.showToast(next === 'dark' ? '深夜书房' : '暖纸日间');
+            return;
+          }
+
+          const uncfg = event.target.closest('[data-unconfigured]');
+          if (uncfg) {
+            event.preventDefault();
+            window.showToast('暂未填写，可在 src/data/site.ts 中配置');
+            return;
+          }
+
+          const copyTextBtn = event.target.closest('[data-copy-text]');
+          if (copyTextBtn) {
+            event.preventDefault();
+            const txt = copyTextBtn.getAttribute('data-copy-text');
+            if (!txt) return;
+            const rawVal = txt.includes('：') ? txt.split('：').slice(1).join('：') : txt;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(rawVal).then(
+                () => window.showToast(`已复制 ${txt}`),
+                () => window.showToast(txt)
+              );
+            } else {
+              window.showToast(txt);
+            }
+            return;
+          }
+
+          const copyBtn = event.target.closest('[data-copy-email]');
+          if (copyBtn) {
+            event.preventDefault();
+            const email = copyBtn.getAttribute('data-copy-email');
+            if (!email) {
+              window.showToast('暂未填写，可在 src/data/site.ts 中配置');
+              return;
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(email).then(
+                () => window.showToast(`已复制邮箱：${email}`),
+                () => window.showToast(`请手动复制：${email}`)
+              );
+            } else {
+              window.showToast(email);
+            }
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

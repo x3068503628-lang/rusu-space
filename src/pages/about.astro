@@ -1,0 +1,132 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../data/site';
+import design from '../data/design.json';
+import aboutData from '../data/about.json';
+import { withBase } from '../utils/url';
+
+const isDev = import.meta.env.DEV;
+const displayName = aboutData.title || design.nickname || SITE.author;
+const aboutJson = JSON.stringify(aboutData);
+---
+
+<BaseLayout title="关于网站" description={`关于 ${displayName}。`}>
+  {
+    isDev && (
+      <Fragment slot="actions">
+        <button type="button" id="btn-about-edit" class="floating-pill-btn">编辑</button>
+      </Fragment>
+    )
+  }
+
+  <div class="page-shell-narrow">
+    <header class="subpage-hero reveal">
+      <span class="eyebrow">About</span>
+      <h1>关于</h1>
+    </header>
+
+    <div id="about-view" class="about-stack">
+      <section class="bento-card about-minimal-card reveal">
+        <div class="about-avatar">
+          <img src={withBase(design.avatar)} alt={displayName} data-bind-avatar />
+        </div>
+        <h2 data-bind-nickname>{displayName}</h2>
+        <p class="about-minimal-note">
+          {aboutData.bio || design.greetingSub || '简介待填写'}
+        </p>
+        {
+          (aboutData.location || aboutData.email) && (
+            <p class="about-minimal-note" style="margin-top:0.5rem;font-family:var(--font-mono);font-size:0.78rem;">
+              {[aboutData.location, aboutData.email].filter(Boolean).join(' · ')}
+            </p>
+          )
+        }
+      </section>
+
+      {
+        aboutData.markdown && (
+          <section class="bento-card about-section-card">
+            <div class="prose" id="about-md-display"></div>
+          </section>
+        )
+      }
+    </div>
+
+    {
+      isDev && (
+        <section id="about-editor" class="bento-card about-section-card reveal" hidden>
+          <div class="ds-group-label">编辑关于页</div>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="cms-form-grid2">
+              <label class="ds-field"><span>名称</span><input id="af-title" class="ds-input" /></label>
+              <label class="ds-field"><span>常驻城市（可选）</span><input id="af-location" class="ds-input" /></label>
+            </div>
+            <label class="ds-field"><span>一句话简介</span><input id="af-bio" class="ds-input" /></label>
+            <label class="ds-field"><span>联系邮箱（可选）</span><input id="af-email" type="email" class="ds-input" /></label>
+            <label class="ds-field"><span>详细介绍（支持 Markdown，可留空）</span><textarea id="af-md" class="ds-input" rows="8"></textarea></label>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+              <button type="button" id="af-cancel" class="ds-btn" style="padding:0 16px;">取消</button>
+              <button type="button" id="af-save" class="ds-btn ds-btn-primary" style="padding:0 18px;">保存</button>
+            </div>
+          </div>
+        </section>
+      )
+    }
+  </div>
+
+  <script is:inline define:vars={{ aboutJson }}>
+    (() => {
+      const data = JSON.parse(aboutJson || '{}');
+      const mdTarget = document.getElementById('about-md-display');
+      const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const simpleMd = (md) => String(md || '').split(/\r?\n/).map((line) => {
+        const t = line.trim();
+        if (!t) return '';
+        const inl = esc(t)
+          .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+          .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+        if (t.startsWith('### ')) return `<h3>${inl.slice(4)}</h3>`;
+        if (t.startsWith('## ')) return `<h2>${inl.slice(3)}</h2>`;
+        if (t.startsWith('> ')) return `<blockquote><p>${inl.slice(2)}</p></blockquote>`;
+        return `<p>${inl}</p>`;
+      }).join('');
+      if (mdTarget && data.markdown) mdTarget.innerHTML = simpleMd(data.markdown);
+
+      const editBtn = document.getElementById('btn-about-edit');
+      const viewEl = document.getElementById('about-view');
+      const editorEl = document.getElementById('about-editor');
+      if (!editBtn || !editorEl) return;
+
+      const openEditor = (open) => {
+        if (viewEl) viewEl.hidden = open;
+        editorEl.hidden = !open;
+        editBtn.textContent = open ? '返回' : '编辑';
+        if (open) {
+          document.getElementById('af-title').value = data.title || 'Rusu';
+          document.getElementById('af-bio').value = data.bio || '';
+          document.getElementById('af-location').value = data.location || '';
+          document.getElementById('af-email').value = data.email || '';
+          document.getElementById('af-md').value = data.markdown || '';
+        }
+      };
+
+      editBtn.addEventListener('click', () => openEditor(editorEl.hidden));
+      document.getElementById('af-cancel')?.addEventListener('click', () => openEditor(false));
+      document.getElementById('af-save')?.addEventListener('click', async () => {
+        const res = await fetch('/__api/save-about', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: document.getElementById('af-title').value.trim(),
+            bio: document.getElementById('af-bio').value.trim(),
+            location: document.getElementById('af-location').value.trim(),
+            email: document.getElementById('af-email').value.trim(),
+            markdown: document.getElementById('af-md').value.trim(),
+          }),
+        });
+        if (res.ok) window.location.reload();
+        else window.showToast?.('保存失败');
+      });
+    })();
+  </script>
+</BaseLayout>

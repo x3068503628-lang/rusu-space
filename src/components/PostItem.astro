@@ -1,0 +1,32 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { formatDateDot, getReadingStats } from '../utils/format';
+
+interface Props {
+  post: CollectionEntry<'blog'>;
+}
+
+const { post } = Astro.props;
+const { title, description, pubDate, category, tags } = post.data;
+const { minutes } = getReadingStats(post.body);
+const searchText = `${title} ${description} ${category} ${tags.join(' ')}`.toLowerCase();
+---
+
+<a
+  href={`/blog/${post.id}`}
+  class="post-row"
+  data-category={category}
+  data-search={searchText}
+>
+  <div class="post-row-date">{formatDateDot(pubDate)}</div>
+  <div class="post-row-body">
+    <div class="post-row-meta">
+      <span class="post-row-cat">{category}</span>
+      <span>·</span>
+      <span>约 {minutes} 分钟阅读</span>
+    </div>
+    <h3 class="post-row-title">{title}</h3>
+    <p class="post-row-desc">{description}</p>
+  </div>
+  <div class="post-row-arrow" aria-hidden="true">→</div>
+</a>

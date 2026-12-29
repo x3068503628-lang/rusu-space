@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+  <defs>
+    <radialGradient id="sunCircle" cx="50%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#FDF2DC"/>
+      <stop offset="65%" stop-color="#F2DFBE"/>
+      <stop offset="100%" stop-color="#E7CFAE"/>
+    </radialGradient>
+  </defs>
+
+  <circle cx="120" cy="120" r="118" fill="url(#sunCircle)"/>
+  <!-- Delicate inner ring -->
+  <circle cx="120" cy="120" r="106" stroke="#D7C3A4" stroke-width="1.5" stroke-dasharray="4 6"/>
+
+  <!-- Cozy botanical sprigs behind cat -->
+  <ellipse cx="62" cy="166" rx="18" ry="8" transform="rotate(-38 62 166)" fill="#8A9A7B" fill-opacity="0.72"/>
+  <ellipse cx="178" cy="166" rx="18" ry="8" transform="rotate(38 178 166)" fill="#8A9A7B" fill-opacity="0.72"/>
+
+  <!-- Terracotta scarf & shoulders -->
+  <path d="M58 214C62 184 88 168 120 168C152 168 178 184 182 214C165 228 144 236 120 236C96 236 75 228 58 214Z" fill="#FDFBF7" stroke="#3D342C" stroke-width="3"/>
+  <path d="M78 172C91 180 105 184 120 184C135 184 149 180 162 172L154 194C143 200 131 203 120 203C109 203 97 200 86 194L78 172Z" fill="#B85D3B"/>
+  <path d="M138 186L150 216L164 210L152 180Z" fill="#9D4C2E"/>
+
+  <!-- Minimalist cream cat ears & head -->
+  <path d="M76 106L68 62C67 57 73 53 77 56L104 76Z" fill="#FDFBF7" stroke="#3D342C" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M164 106L172 62C173 57 167 53 163 56L136 76Z" fill="#FDFBF7" stroke="#3D342C" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M79 96L75 68L95 82Z" fill="#E8B49A" fill-opacity="0.72"/>
+  <path d="M161 96L165 68L145 82Z" fill="#E8B49A" fill-opacity="0.72"/>
+
+  <ellipse cx="120" cy="126" rx="56" ry="50" fill="#FDFBF7" stroke="#3D342C" stroke-width="3"/>
+
+  <!-- Warm blush cheeks -->
+  <ellipse cx="86" cy="136" rx="10" ry="6" fill="#D4805E" fill-opacity="0.34"/>
+  <ellipse cx="154" cy="136" rx="10" ry="6" fill="#D4805E" fill-opacity="0.34"/>
+
+  <!-- Gentle round glasses -->
+  <circle cx="98" cy="122" r="14" fill="none" stroke="#6B6054" stroke-width="2.2"/>
+  <circle cx="142" cy="122" r="14" fill="none" stroke="#6B6054" stroke-width="2.2"/>
+  <line x1="112" y1="122" x2="128" y2="122" stroke="#6B6054" stroke-width="2.2"/>
+
+  <!-- Eyes -->
+  <circle cx="98" cy="123" r="4" fill="#26211C"/>
+  <circle cx="142" cy="123" r="4" fill="#26211C"/>
+  <circle cx="99.5" cy="121.5" r="1.3" fill="#FDFBF7"/>
+  <circle cx="143.5" cy="121.5" r="1.3" fill="#FDFBF7"/>
+
+  <!-- Cute nose & calm smile -->
+  <path d="M116 134L120 138L124 134" fill="#B85D3B"/>
+  <path d="M111 142C114 146 118 145 120 140C122 145 126 146 129 142" stroke="#3D342C" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+
+  <!-- Tiny whiskers -->
+  <line x1="56" y1="124" x2="72" y2="127" stroke="#3D342C" stroke-width="2" stroke-linecap="round"/>
+  <line x1="58" y1="135" x2="73" y2="134" stroke="#3D342C" stroke-width="2" stroke-linecap="round"/>
+  <line x1="184" y1="124" x2="168" y2="127" stroke="#3D342C" stroke-width="2" stroke-linecap="round"/>
+  <line x1="182" y1="135" x2="167" y2="134" stroke="#3D342C" stroke-width="2" stroke-linecap="round"/>
+</svg>

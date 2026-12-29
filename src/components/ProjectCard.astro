@@ -1,0 +1,31 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  project: CollectionEntry<'projects'>;
+}
+
+const { project } = Astro.props;
+const { title, summary, year, category, stack, cover } = project.data;
+---
+
+<a
+  href={`/projects/${project.id}`}
+  class="project-card"
+  data-category={category}
+>
+  <div class="project-cover-wrap">
+    <img src={cover} alt={title} class="project-cover" loading="lazy" />
+  </div>
+  <div class="project-body">
+    <div class="project-meta">
+      <span class="project-cat">{category}</span>
+      <span>{year}</span>
+    </div>
+    <h3 class="project-title">{title}</h3>
+    <p class="project-summary">{summary}</p>
+    <div class="project-stack">
+      {stack.slice(0, 3).map((item) => <span class="tag">{item}</span>)}
+    </div>
+  </div>
+</a>

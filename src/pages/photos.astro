@@ -1,0 +1,495 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { PHOTOS } from '../data/photos';
+import { withBase } from '../utils/url';
+
+const isDev = import.meta.env.DEV;
+const categories = ['全部', ...Array.from(new Set(PHOTOS.map((p) => p.category)))];
+const photosJson = JSON.stringify(
+  PHOTOS.map((p) => ({ ...p, url: isDev ? p.url : withBase(p.url) }))
+);
+const today = new Date().toISOString().slice(0, 10);
+---
+
+<BaseLayout title="照片集" description="Rusu 的照片集与日常定格。">
+  {
+    isDev && (
+      <Fragment slot="actions">
+        <button type="button" id="btn-photo-edit" class="floating-pill-btn">编辑</button>
+      </Fragment>
+    )
+  }
+
+  <div class="page-shell">
+    <header class="subpage-hero reveal">
+      <span class="eyebrow">Gallery</span>
+      <h1>照片集</h1>
+    </header>
+
+    {
+      isDev && (
+        <div id="photo-edit-bar" class="cms-toolbar-bar" hidden>
+          <button type="button" id="btn-photo-add" class="btn btn-primary">+ 上传照片</button>
+          <label class="btn btn-secondary" style="cursor:pointer;">
+            + 批量快传多张
+            <input type="file" id="batch-photo-input" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
+          </label>
+        </div>
+      )
+    }
+
+    {
+      PHOTOS.length === 0 ? (
+        <div class="bento-card minimal-empty-card reveal">
+          <div class="empty-dot" aria-hidden="true"></div>
+          <h2>暂无照片</h2>
+          {isDev ? (
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:1.2rem;">
+              <button type="button" id="btn-photo-add-empty" class="btn btn-primary">+ 上传第一张照片</button>
+            </div>
+          ) : (
+            <p>这里还没有放入照片。</p>
+          )}
+        </div>
+      ) : (
+        <>
+          <div class="controls-row">
+            <div class="pill-filters" role="tablist" aria-label="照片分类筛选">
+              {
+                categories.map((cat, idx) => (
+                  <button
+                    type="button"
+                    class:list={['filter-btn', idx === 0 && 'is-active']}
+                    data-photo-filter={cat}
+                    role="tab"
+                    aria-selected={idx === 0 ? 'true' : 'false'}
+                  >
+                    {cat}
+                  </button>
+                ))
+              }
+            </div>
+            <span class="eyebrow" id="photo-count">共 {PHOTOS.length} 张</span>
+            <button type="button" id="btn-reshuffle" class="floating-pill-btn photo-action-pill" title="重新随机打乱照片摆放">
+              ↻ 换个摆法
+            </button>
+          </div>
+
+          <div class="photo-gallery" id="photo-grid" data-layout="scatter">
+            {
+              PHOTOS.map((photo, idx) => (
+                <article
+                  class="photo-masonry-item card-editable-wrap"
+                  data-category={photo.category}
+                  data-index={idx}
+                >
+                  <span class="washi-tape" aria-hidden="true"></span>
+                  {isDev && (
+                    <div class="card-edit-bar" data-photo-edit-only hidden>
+                      <button type="button" class="card-mini-btn" data-edit-photo={idx}>编辑</button>
+                      <button type="button" class="card-mini-btn is-danger" data-del-photo={idx}>删除</button>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    class="bento-card bento-card--interactive polaroid-card"
+                    data-open-lightbox={idx}
+                    aria-label={`查看大图：${photo.title || '照片'}`}
+                  >
+                    <div class="polaroid-img-wrap">
+                      <img src={withBase(photo.url)} alt={photo.title || '照片'} loading="lazy" draggable="false" />
+                    </div>
+                    <div class="polaroid-meta">
+                      {photo.title && <h2 class="polaroid-title">{photo.title}</h2>}
+                      {photo.caption && <p class="polaroid-caption">{photo.caption}</p>}
+                      <div class="polaroid-foot">
+                        <span>{photo.date}{photo.location ? ` · ${photo.location}` : ''}</span>
+                        <span class="tag">{photo.category}</span>
+                      </div>
+                    </div>
+                  </button>
+                </article>
+              ))
+            }
+          </div>
+
+          <p class="photo-mode-hint">提示：拖动任意照片可在桌面上自由摆放，点击即可查看大图</p>
+          <div id="photo-empty-filter" class="bento-card empty-state" hidden>该分类下暂无照片</div>
+        </>
+      )
+    }
+  </div>
+
+  <!-- Full-screen Frosted Lightbox Viewer (in top slot above header stacking context) -->
+  <div slot="top" id="photo-lightbox" class="photo-lightbox" role="dialog" aria-modal="true" aria-label="照片大图预览" hidden>
+    <button type="button" id="lb-close" class="lb-icon-btn lb-close" aria-label="关闭大图">×</button>
+    <button type="button" id="lb-prev" class="lb-icon-btn lb-prev" aria-label="上一张">‹</button>
+    <div class="lb-stage">
+      <div class="bento-card lb-frame">
+        <img id="lb-img" alt="大图预览" />
+      </div>
+      <div class="lb-caption-bar">
+        <strong id="lb-title"></strong>
+        <span id="lb-meta"></span>
+        <p id="lb-caption"></p>
+      </div>
+    </div>
+    <button type="button" id="lb-next" class="lb-icon-btn lb-next" aria-label="下一张">›</button>
+  </div>
+
+  {
+    isDev && (
+      <div slot="top" id="photo-modal" class="cms-modal-backdrop" hidden>
+        <div class="cms-modal" role="dialog" aria-modal="true" aria-labelledby="photo-modal-title">
+          <div class="cms-modal-head">
+            <h2 id="photo-modal-title">上传照片</h2>
+            <button type="button" class="ds-close" id="photo-modal-close" aria-label="关闭">×</button>
+          </div>
+          <div class="cms-modal-body">
+            <label class="cover-dropzone" style="min-height:150px;">
+              <img id="ph-preview" alt="预览" hidden style="max-height:220px;object-fit:contain;" />
+              <span id="ph-placeholder">+ 点击选择本地照片</span>
+              <input type="file" id="ph-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+            </label>
+            <label class="ds-field">
+              <span>或填写图片地址（可选）</span>
+              <input type="text" id="ph-url" class="ds-input" placeholder="/images/... 或 https://..." />
+            </label>
+            <div class="cms-form-grid2">
+              <label class="ds-field"><span>照片标题</span><input id="ph-title" class="ds-input" placeholder="例如：傍晚的海风" /></label>
+              <label class="ds-field">
+                <span>分类</span>
+                <input id="ph-cat" class="ds-input" list="photo-cat-list" value="日常" />
+                <datalist id="photo-cat-list">
+                  <option value="日常"></option>
+                  <option value="风景"></option>
+                  <option value="胶片"></option>
+                  <option value="随拍"></option>
+                  <option value="旅行"></option>
+                </datalist>
+              </label>
+            </div>
+            <div class="cms-form-grid2">
+              <label class="ds-field"><span>日期</span><input id="ph-date" type="date" class="ds-input" value={today} /></label>
+              <label class="ds-field"><span>地点（可选）</span><input id="ph-loc" class="ds-input" placeholder="例如：上海" /></label>
+            </div>
+            <label class="ds-field"><span>一句话记录（可选）</span><textarea id="ph-caption" class="ds-input" rows="2" placeholder="记下此刻的心情…"></textarea></label>
+            <label class="ds-toggle-row">
+              <span>显示在首页拍立得封面</span>
+              <input type="checkbox" id="ph-featured" checked />
+            </label>
+          </div>
+          <div class="cms-modal-foot">
+            <button type="button" class="ds-btn" id="photo-modal-cancel" style="padding:0 16px;">取消</button>
+            <button type="button" class="ds-btn ds-btn-primary" id="photo-modal-save" style="padding:0 18px;">保存照片</button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  <script is:inline define:vars={{ photosJson, today }}>
+    (() => {
+      let items = JSON.parse(photosJson || '[]');
+      const grid = document.getElementById('photo-grid');
+      const reshuffleBtn = document.getElementById('btn-reshuffle');
+      const cardWraps = Array.from(document.querySelectorAll('#photo-grid .photo-masonry-item'));
+      let editing = false;
+      let topZ = 10;
+      let dragMoved = false;
+
+      // Apply organic scatter transforms (deterministic initially, random on reshuffle)
+      function applyScatterPositions(randomize) {
+        const seedAngles = [-6.5, 5.2, -3.4, 7.8, -5.0, 4.1, -7.2, 6.0];
+        const seedX = [-8, 12, -14, 6, 10, -10, 14, -6];
+        const seedY = [10, -14, 18, -8, 14, -12, 8, -10];
+        cardWraps.forEach((el, i) => {
+          const deg = randomize
+            ? (Math.random() * 16 - 8).toFixed(2)
+            : seedAngles[i % seedAngles.length];
+          const sx = randomize
+            ? Math.round(Math.random() * 34 - 17)
+            : seedX[i % seedX.length];
+          const sy = randomize
+            ? Math.round(Math.random() * 34 - 17)
+            : seedY[i % seedY.length];
+          el.style.setProperty('--tilt', `${deg}deg`);
+          el.style.setProperty('--shift-x', `${sx}px`);
+          el.style.setProperty('--shift-y', `${sy}px`);
+          el.style.setProperty('--drag-x', '0px');
+          el.style.setProperty('--drag-y', '0px');
+          el.style.zIndex = String((i % 5) + 1);
+        });
+      }
+
+      if (grid && cardWraps.length > 0) {
+        applyScatterPositions(false);
+
+        reshuffleBtn?.addEventListener('click', () => {
+          applyScatterPositions(true);
+          window.showToast?.('已换一种随性摆法');
+        });
+
+        // Interactive pointer drag-to-arrange in scatter mode
+        let dragTarget = null;
+        let startX = 0;
+        let startY = 0;
+        let baseDragX = 0;
+        let baseDragY = 0;
+
+        grid.addEventListener('pointerdown', (e) => {
+          if (editing) return;
+          if (e.target.closest('[data-photo-edit-only]')) return;
+          const card = e.target.closest('.photo-masonry-item');
+          if (!card) return;
+          dragTarget = card;
+          dragMoved = false;
+          startX = e.clientX;
+          startY = e.clientY;
+          baseDragX = parseFloat(card.style.getPropertyValue('--drag-x')) || 0;
+          baseDragY = parseFloat(card.style.getPropertyValue('--drag-y')) || 0;
+          topZ += 1;
+          card.style.zIndex = String(topZ);
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (!dragTarget) return;
+          const dx = e.clientX - startX;
+          const dy = e.clientY - startY;
+          if (!dragMoved && Math.hypot(dx, dy) > 6) {
+            dragMoved = true;
+            dragTarget.classList.add('is-dragging');
+            dragTarget.setPointerCapture?.(e.pointerId);
+          }
+          if (dragMoved) {
+            dragTarget.style.setProperty('--drag-x', `${baseDragX + dx}px`);
+            dragTarget.style.setProperty('--drag-y', `${baseDragY + dy}px`);
+          }
+        });
+
+        const endDrag = () => {
+          if (!dragTarget) return;
+          dragTarget.classList.remove('is-dragging');
+          dragTarget = null;
+          setTimeout(() => { dragMoved = false; }, 60);
+        };
+        window.addEventListener('pointerup', endDrag);
+        window.addEventListener('pointercancel', endDrag);
+      }
+
+      // 1. Category Filter
+      const filterBtns = document.querySelectorAll('[data-photo-filter]');
+      const countEl = document.getElementById('photo-count');
+      const emptyFilterEl = document.getElementById('photo-empty-filter');
+
+      filterBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cat = btn.getAttribute('data-photo-filter') || '全部';
+          filterBtns.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-selected', String(active));
+          });
+          let visible = 0;
+          cardWraps.forEach((el) => {
+            const show = cat === '全部' || el.getAttribute('data-category') === cat;
+            el.hidden = !show;
+            if (show) visible += 1;
+          });
+          if (countEl) countEl.textContent = `共 ${visible} 张`;
+          if (emptyFilterEl) emptyFilterEl.hidden = visible !== 0;
+        });
+      });
+
+      // 2. Lightbox Viewer
+      const lb = document.getElementById('photo-lightbox');
+      const lbImg = document.getElementById('lb-img');
+      const lbTitle = document.getElementById('lb-title');
+      const lbMeta = document.getElementById('lb-meta');
+      const lbCaption = document.getElementById('lb-caption');
+      let lbIdx = 0;
+
+      const showLightbox = (idx) => {
+        if (!lb || items.length === 0) return;
+        lbIdx = (idx + items.length) % items.length;
+        const p = items[lbIdx];
+        if (lbImg && p && p.url) {
+          lbImg.setAttribute('src', p.url);
+          lbImg.setAttribute('alt', p.title || '照片');
+        }
+        if (lbTitle) lbTitle.textContent = p.title || '';
+        if (lbMeta) lbMeta.textContent = [p.date, p.location, p.category].filter(Boolean).join(' · ');
+        if (lbCaption) lbCaption.textContent = p.caption || '';
+        lb.hidden = false;
+      };
+
+      const closeLightbox = () => { if (lb) lb.hidden = true; };
+
+      document.addEventListener('click', (e) => {
+        if (dragMoved) return;
+        const trigger = e.target.closest('[data-open-lightbox]');
+        if (trigger && !e.target.closest('[data-photo-edit-only]')) {
+          showLightbox(Number(trigger.getAttribute('data-open-lightbox')));
+        }
+      });
+      document.getElementById('lb-close')?.addEventListener('click', closeLightbox);
+      document.getElementById('lb-prev')?.addEventListener('click', () => showLightbox(lbIdx - 1));
+      document.getElementById('lb-next')?.addEventListener('click', () => showLightbox(lbIdx + 1));
+      lb?.addEventListener('click', (e) => { if (e.target === lb) closeLightbox(); });
+      document.addEventListener('keydown', (e) => {
+        if (!lb || lb.hidden) return;
+        if (e.key === 'Escape') closeLightbox();
+        if (e.key === 'ArrowLeft') showLightbox(lbIdx - 1);
+        if (e.key === 'ArrowRight') showLightbox(lbIdx + 1);
+      });
+
+      // 3. Dev CMS
+      const modal = document.getElementById('photo-modal');
+      if (!modal) return;
+      let editIdx = -1;
+      let currentUrl = '';
+
+      const setPreview = (url) => {
+        currentUrl = url || '';
+        const img = document.getElementById('ph-preview');
+        const ph = document.getElementById('ph-placeholder');
+        const urlIn = document.getElementById('ph-url');
+        if (img && ph) {
+          img.src = currentUrl;
+          img.hidden = !currentUrl;
+          ph.hidden = Boolean(currentUrl);
+        }
+        if (urlIn && urlIn.value !== currentUrl) urlIn.value = currentUrl;
+      };
+
+      const openModal = (idx) => {
+        editIdx = idx;
+        const p = idx >= 0 ? items[idx] : null;
+        document.getElementById('photo-modal-title').textContent = p ? '编辑照片' : '上传照片';
+        document.getElementById('ph-title').value = p ? p.title : '';
+        document.getElementById('ph-cat').value = p ? p.category : '日常';
+        document.getElementById('ph-date').value = p ? p.date : today;
+        document.getElementById('ph-loc').value = p ? p.location : '';
+        document.getElementById('ph-caption').value = p ? p.caption : '';
+        document.getElementById('ph-featured').checked = p ? p.featured !== false : true;
+        setPreview(p ? p.url : '');
+        modal.hidden = false;
+      };
+
+      const closeModal = () => { modal.hidden = true; };
+
+      const editBtn = document.getElementById('btn-photo-edit');
+      const editBar = document.getElementById('photo-edit-bar');
+      editBtn?.addEventListener('click', () => {
+        editing = !editing;
+        editBtn.textContent = editing ? '完成' : '编辑';
+        if (editBar) editBar.hidden = !editing;
+        document.querySelectorAll('[data-photo-edit-only]').forEach((el) => { el.hidden = !editing; });
+      });
+
+      document.getElementById('btn-photo-add')?.addEventListener('click', () => openModal(-1));
+      document.getElementById('btn-photo-add-empty')?.addEventListener('click', () => openModal(-1));
+      document.getElementById('photo-modal-close')?.addEventListener('click', closeModal);
+      document.getElementById('photo-modal-cancel')?.addEventListener('click', closeModal);
+
+      document.getElementById('ph-url')?.addEventListener('input', (e) => setPreview(e.target.value.trim()));
+
+      const uploadOne = (file) => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const res = await fetch('/__api/upload-image', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ dataUrl: reader.result, prefix: 'photo' }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.error || '上传失败');
+            resolve(data.url);
+          } catch (err) { reject(err); }
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('ph-file')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const url = await uploadOne(file);
+          setPreview(url);
+          window.showToast?.('图片已上传');
+        } catch {
+          window.showToast?.('上传失败');
+        }
+      });
+
+      const persist = async () => {
+        const res = await fetch('/__api/save-photos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items }),
+        });
+        if (res.ok) window.location.reload();
+        else window.showToast?.('保存失败');
+      };
+
+      document.getElementById('batch-photo-input')?.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (files.length === 0) return;
+        window.showToast?.(`正在上传 ${files.length} 张照片…`);
+        let added = 0;
+        for (const file of files) {
+          try {
+            const url = await uploadOne(file);
+            items.unshift({
+              id: `photo-${Date.now()}-${added}`,
+              url,
+              title: file.name.replace(/\.[^.]+$/, '').slice(0, 40),
+              caption: '',
+              date: today,
+              location: '',
+              category: '日常',
+              featured: true,
+            });
+            added += 1;
+          } catch {}
+        }
+        if (added > 0) await persist();
+      });
+
+      document.addEventListener('click', (e) => {
+        const eb = e.target.closest('[data-edit-photo]');
+        if (eb) {
+          e.stopPropagation();
+          openModal(Number(eb.getAttribute('data-edit-photo')));
+          return;
+        }
+        const db = e.target.closest('[data-del-photo]');
+        if (db) {
+          e.stopPropagation();
+          if (!window.confirm('确定删除这张照片吗？')) return;
+          items.splice(Number(db.getAttribute('data-del-photo')), 1);
+          persist();
+        }
+      });
+
+      document.getElementById('photo-modal-save')?.addEventListener('click', () => {
+        const url = document.getElementById('ph-url').value.trim() || currentUrl;
+        if (!url) return window.showToast?.('请先上传照片或填写图片地址');
+        const next = {
+          id: editIdx >= 0 ? items[editIdx].id : `photo-${Date.now()}`,
+          url,
+          title: document.getElementById('ph-title').value.trim(),
+          category: document.getElementById('ph-cat').value.trim() || '日常',
+          date: document.getElementById('ph-date').value || today,
+          location: document.getElementById('ph-loc').value.trim(),
+          caption: document.getElementById('ph-caption').value.trim(),
+          featured: Boolean(document.getElementById('ph-featured').checked),
+        };
+        if (editIdx >= 0) items[editIdx] = next;
+        else items.unshift(next);
+        persist();
+      });
+    })();
+  </script>
+</BaseLayout>

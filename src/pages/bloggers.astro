@@ -1,0 +1,278 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { BLOGGERS } from '../data/bloggers';
+
+const isDev = import.meta.env.DEV;
+const categories = ['全部', ...Array.from(new Set(BLOGGERS.map((b) => b.category)))];
+const bloggersJson = JSON.stringify(BLOGGERS);
+---
+
+<BaseLayout title="阅读友链" description="阅读友链。">
+  {
+    isDev && (
+      <Fragment slot="actions">
+        <button type="button" id="btn-bl-edit" class="floating-pill-btn">编辑</button>
+      </Fragment>
+    )
+  }
+
+  <div class="page-shell">
+    <header class="subpage-hero reveal">
+      <span class="eyebrow">Blogroll</span>
+      <h1>阅读友链</h1>
+    </header>
+
+    {
+      isDev && (
+        <div id="bl-edit-bar" class="cms-toolbar-bar" hidden>
+          <button type="button" id="btn-bl-add" class="btn btn-primary">+ 添加友链</button>
+        </div>
+      )
+    }
+
+    {
+      BLOGGERS.length === 0 ? (
+        <div class="bento-card minimal-empty-card reveal">
+          <div class="empty-dot" aria-hidden="true"></div>
+          <h2>暂无友链</h2>
+          {isDev ? (
+            <button type="button" id="btn-bl-add-empty" class="btn btn-primary" style="margin-top:1.15rem;">
+              + 添加第一个友链
+            </button>
+          ) : (
+            <p>这里还没有友链。</p>
+          )}
+        </div>
+      ) : (
+        <>
+          <div class="controls-row">
+            <div class="segmented" role="tablist" aria-label="友链分类筛选">
+              {
+                categories.map((cat, idx) => (
+                  <button
+                    type="button"
+                    class:list={['seg-btn', idx === 0 && 'is-active']}
+                    data-blogger-filter={cat}
+                    role="tab"
+                    aria-selected={idx === 0 ? 'true' : 'false'}
+                  >
+                    {cat}
+                  </button>
+                ))
+              }
+            </div>
+
+            <label class="search-box">
+              <span class="sr-only">搜索博主</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="M20 20l-3.5-3.5"></path>
+              </svg>
+              <input type="search" id="blogger-search" class="search-input" placeholder="搜索…" autocomplete="off" />
+            </label>
+          </div>
+
+          <div class="blogger-grid" id="blogger-grid">
+            {
+              BLOGGERS.map((b, idx) => {
+                const hay = `${b.name} ${b.handle} ${b.category} ${b.bio}`.toLowerCase();
+                return (
+                  <div class="card-editable-wrap" data-category={b.category} data-search={hay}>
+                    {isDev && (
+                      <div class="card-edit-bar" data-bl-edit-only hidden>
+                        <button type="button" class="card-mini-btn" data-edit-bl={idx}>编辑</button>
+                        <button type="button" class="card-mini-btn is-danger" data-del-bl={idx}>删除</button>
+                      </div>
+                    )}
+                    <a
+                      href={b.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="bento-card bento-card--interactive blogger-card"
+                      style="flex:1;"
+                    >
+                      <div class="blogger-head">
+                        <span class="badge-monogram" data-tone={b.tone}>{b.monogram}</span>
+                        <div style="min-width:0;flex:1;">
+                          <h2 class="blogger-name">{b.name}</h2>
+                          <div class="blogger-handle">{b.handle}</div>
+                        </div>
+                      </div>
+                      <p class="blogger-bio">{b.bio}</p>
+                      <div class="blogger-foot">
+                        <span class="stars" aria-label={`推荐指数 ${b.stars} 星`}>{'★'.repeat(b.stars)}</span>
+                        <span class="tag">{b.category}</span>
+                      </div>
+                    </a>
+                  </div>
+                );
+              })
+            }
+          </div>
+
+          <div id="blogger-empty" class="bento-card empty-state" hidden>没有找到匹配内容</div>
+        </>
+      )
+    }
+  </div>
+
+  {
+    isDev && (
+      <div id="bl-modal" class="cms-modal-backdrop" hidden>
+        <div class="cms-modal" role="dialog" aria-modal="true" aria-labelledby="bl-modal-title">
+          <div class="cms-modal-head">
+            <h2 id="bl-modal-title">添加友链</h2>
+            <button type="button" class="ds-close" id="bl-modal-close" aria-label="关闭">×</button>
+          </div>
+          <div class="cms-modal-body">
+            <div class="cms-form-grid2">
+              <label class="ds-field"><span>博主 / 站点名 *</span><input id="bf-name" class="ds-input" /></label>
+              <label class="ds-field"><span>分类</span><input id="bf-cat" class="ds-input" placeholder="阅读与生活 / 设计与技术" /></label>
+            </div>
+            <label class="ds-field"><span>网站链接</span><input id="bf-url" type="url" class="ds-input" placeholder="https://..." /></label>
+            <div class="cms-form-grid2">
+              <label class="ds-field"><span>短域名 / 备注</span><input id="bf-handle" class="ds-input" placeholder="example.com" /></label>
+              <label class="ds-field">
+                <span>推荐星级</span>
+                <select id="bf-stars" class="ds-input">
+                  <option value="5">★★★★★（5 星）</option>
+                  <option value="4">★★★★（4 星）</option>
+                  <option value="3">★★★（3 星）</option>
+                  <option value="2">★★（2 星）</option>
+                  <option value="1">★（1 星）</option>
+                </select>
+              </label>
+            </div>
+            <div class="cms-form-grid2">
+              <label class="ds-field"><span>头像字（1-2 字）</span><input id="bf-mono" class="ds-input" maxlength="2" /></label>
+              <label class="ds-field">
+                <span>色系</span>
+                <select id="bf-tone" class="ds-input">
+                  <option value="sage">鼠尾草绿</option>
+                  <option value="terracotta">陶土橘</option>
+                  <option value="amber">暖琥珀</option>
+                  <option value="espresso">深咖灰</option>
+                </select>
+              </label>
+            </div>
+            <label class="ds-field"><span>简介</span><textarea id="bf-bio" class="ds-input" rows="3"></textarea></label>
+          </div>
+          <div class="cms-modal-foot">
+            <button type="button" class="ds-btn" id="bl-modal-cancel" style="padding:0 16px;">取消</button>
+            <button type="button" class="ds-btn ds-btn-primary" id="bl-modal-save" style="padding:0 18px;">保存</button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  <script is:inline define:vars={{ bloggersJson }}>
+    (() => {
+      const buttons = document.querySelectorAll('[data-blogger-filter]');
+      const input = document.getElementById('blogger-search');
+      const cards = document.querySelectorAll('#blogger-grid .card-editable-wrap');
+      const emptyEl = document.getElementById('blogger-empty');
+      let activeCat = '全部';
+      function apply() {
+        const kw = (input ? input.value : '').trim().toLowerCase();
+        let visible = 0;
+        cards.forEach((card) => {
+          const matchCat = activeCat === '全部' || card.getAttribute('data-category') === activeCat;
+          const matchKw = !kw || (card.getAttribute('data-search') || '').includes(kw);
+          const show = matchCat && matchKw;
+          card.hidden = !show;
+          if (show) visible += 1;
+        });
+        if (emptyEl) emptyEl.hidden = visible !== 0;
+      }
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCat = btn.getAttribute('data-blogger-filter') || '全部';
+          buttons.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-selected', String(active));
+          });
+          apply();
+        });
+      });
+      if (input) input.addEventListener('input', apply);
+
+      // Dev CMS
+      const modal = document.getElementById('bl-modal');
+      if (!modal) return;
+      let items = JSON.parse(bloggersJson || '[]');
+      let editing = false;
+      let editIdx = -1;
+
+      const openModal = (idx) => {
+        editIdx = idx;
+        const b = idx >= 0 ? items[idx] : null;
+        document.getElementById('bl-modal-title').textContent = b ? '编辑友链' : '添加友链';
+        document.getElementById('bf-name').value = b ? b.name : '';
+        document.getElementById('bf-cat').value = b ? b.category : '阅读与生活';
+        document.getElementById('bf-url').value = b ? b.url : '';
+        document.getElementById('bf-handle').value = b ? b.handle : '';
+        document.getElementById('bf-stars').value = b ? String(b.stars || 5) : '5';
+        document.getElementById('bf-mono').value = b ? b.monogram : '';
+        document.getElementById('bf-tone').value = b ? b.tone : 'sage';
+        document.getElementById('bf-bio').value = b ? b.bio : '';
+        modal.hidden = false;
+      };
+      const closeModal = () => { modal.hidden = true; };
+
+      const editBtn = document.getElementById('btn-bl-edit');
+      const editBar = document.getElementById('bl-edit-bar');
+      editBtn?.addEventListener('click', () => {
+        editing = !editing;
+        editBtn.textContent = editing ? '完成' : '编辑';
+        if (editBar) editBar.hidden = !editing;
+        document.querySelectorAll('[data-bl-edit-only]').forEach((el) => { el.hidden = !editing; });
+      });
+
+      document.getElementById('btn-bl-add')?.addEventListener('click', () => openModal(-1));
+      document.getElementById('btn-bl-add-empty')?.addEventListener('click', () => openModal(-1));
+      document.getElementById('bl-modal-close')?.addEventListener('click', closeModal);
+      document.getElementById('bl-modal-cancel')?.addEventListener('click', closeModal);
+
+      const persist = async () => {
+        const res = await fetch('/__api/save-bloggers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items }),
+        });
+        if (res.ok) window.location.reload();
+        else window.showToast?.('保存失败');
+      };
+
+      document.addEventListener('click', (e) => {
+        const eb = e.target.closest('[data-edit-bl]');
+        if (eb) return openModal(Number(eb.getAttribute('data-edit-bl')));
+        const db = e.target.closest('[data-del-bl]');
+        if (db) {
+          if (!window.confirm('确定删除这个友链吗？')) return;
+          items.splice(Number(db.getAttribute('data-del-bl')), 1);
+          persist();
+        }
+      });
+
+      document.getElementById('bl-modal-save')?.addEventListener('click', () => {
+        const name = document.getElementById('bf-name').value.trim();
+        if (!name) return window.showToast?.('请填写博主名称');
+        const next = {
+          name,
+          category: document.getElementById('bf-cat').value.trim() || '阅读与生活',
+          url: document.getElementById('bf-url').value.trim() || '#',
+          handle: document.getElementById('bf-handle').value.trim(),
+          stars: Number(document.getElementById('bf-stars').value) || 5,
+          monogram: document.getElementById('bf-mono').value.trim() || name.slice(0, 1),
+          tone: document.getElementById('bf-tone').value,
+          bio: document.getElementById('bf-bio').value.trim(),
+        };
+        if (editIdx >= 0) items[editIdx] = next;
+        else items.unshift(next);
+        persist();
+      });
+    })();
+  </script>
+</BaseLayout>
