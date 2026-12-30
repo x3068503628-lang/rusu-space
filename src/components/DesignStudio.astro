@@ -28,6 +28,7 @@ interface Props {
 
 const { design } = Astro.props;
 const initialJson = JSON.stringify(design);
+const isDev = import.meta.env.DEV;
 ---
 
 <button
@@ -37,6 +38,7 @@ const initialJson = JSON.stringify(design);
   aria-expanded="false"
   aria-controls="design-drawer"
   title="可视化调整网页外观（无需写代码）"
+  hidden={!isDev}
 >
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <circle cx="13.5" cy="6.5" r="1.2" fill="currentColor"></circle>
@@ -48,13 +50,46 @@ const initialJson = JSON.stringify(design);
   <span>调整外观</span>
 </button>
 
-<aside id="design-drawer" class="design-drawer" aria-label="可视化外观设计面板" hidden>
+<aside
+  id="design-drawer"
+  class="design-drawer"
+  aria-label="可视化外观设计面板"
+  data-initial={initialJson}
+  data-dev={isDev ? '1' : '0'}
+  hidden
+>
   <header class="ds-header">
     <div class="ds-title">
       <span>外观设计</span>
     </div>
-    <button type="button" id="ds-close" class="ds-close" aria-label="关闭面板">×</button>
+    <div class="ds-header-actions">
+      <button type="button" id="ds-key-toggle" class="ds-key-btn" title="设置 GitHub 专属密钥以在线同步上线">
+        🔑 密钥
+      </button>
+      <button type="button" id="ds-close" class="ds-close" aria-label="关闭面板">×</button>
+    </div>
   </header>
+
+  <section id="ds-key-box" class="ds-key-box" aria-label="GitHub 专属密钥设置" hidden>
+    <div class="ds-key-row">
+      <input
+        type="password"
+        id="ds-gh-token"
+        class="ds-input"
+        placeholder="粘贴 GitHub 密钥 (github_pat_...)"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <button type="button" id="ds-gh-save" class="ds-btn ds-btn-primary ds-key-save-btn">验证保存</button>
+      <button type="button" id="ds-gh-clear" class="ds-btn ds-key-clear-btn" hidden>退出</button>
+    </div>
+    <div class="ds-key-meta">
+      <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">获取密钥 ↗</a>
+      <span aria-hidden="true">·</span>
+      <a href="/admin">完整内容后台 (/admin) ↗</a>
+    </div>
+  </section>
 
   <nav class="ds-tabs" role="tablist" aria-label="设计分类">
     <button type="button" class="ds-tab is-active" data-ds-tab="theme" role="tab" aria-selected="true">背景配色</button>
@@ -188,7 +223,7 @@ const initialJson = JSON.stringify(design);
       </div>
     </section>
 
-    <!-- Tab 4: Nickname, Subtitle & Local Images -->
+    <!-- Tab 4: Nickname, Subtitle, Playlist & Socials -->
     <section class="ds-panel" data-ds-panel="content" hidden>
       <label class="ds-field">
         <span>昵称</span>
@@ -220,7 +255,7 @@ const initialJson = JSON.stringify(design);
           <button type="button" id="ds-music-link-add" class="ds-btn" style="flex:0 0 auto;height:36px;padding:0 12px;">添加</button>
         </div>
         <p class="ds-hint" style="margin-top:0;">
-          添加 2 首以上时，首页播放器会自动显示上一首 / 下一首按钮，访客可自由切歌并自动连播；记得点底部「保存到项目」。
+          添加 2 首以上时，首页播放器会自动显示上一首 / 下一首按钮，访客可自由切歌并自动连播。
         </p>
       </div>
 
@@ -241,7 +276,7 @@ const initialJson = JSON.stringify(design);
       </div>
 
       <p class="ds-hint">
-        选择图片后会立刻在界面上预览，点击下方「保存到项目」才会真正写入本地文件。
+        选择图片后会立刻在界面上预览，点击下方保存按钮后生效。
       </p>
 
       <div style="border-top:1px dashed var(--border-subtle);padding-top:12px;margin-top:4px;display:flex;flex-direction:column;gap:10px;">
@@ -278,15 +313,58 @@ const initialJson = JSON.stringify(design);
     </section>
   </div>
 
-  <footer class="ds-footer">
+  <footer class:list={['ds-footer', isDev && 'has-publish']}>
     <button type="button" id="ds-reset" class="ds-btn">恢复默认</button>
-    <button type="button" id="ds-save" class="ds-btn ds-btn-primary">保存到项目</button>
+    <button type="button" id="ds-save" class="ds-btn ds-btn-primary">
+      {isDev ? '保存到项目' : '保存并同步上线'}
+    </button>
+    {
+      isDev && (
+        <button type="button" id="ds-publish" class="ds-btn ds-btn-publish" title="直接通过 GitHub 密钥同步到 rusu.work">
+          ☁ 同步上线
+        </button>
+      )
+    }
   </footer>
 </aside>
 
-<script is:inline define:vars={{ initialJson }}>
-  (() => {
-    const DEFAULT_STATE = {
+<script>
+  import {
+    TOKEN_STORAGE_KEY,
+    verifyToken,
+    commitFiles,
+    utf8ToBase64,
+    blobToBase64,
+    compressImageToWebp,
+    makeAvatarAssets,
+    isBlockedMusicPage,
+    type CommitUpsert,
+    type DesignRecord,
+    type TrackRecord,
+  } from '../scripts/github-cms';
+
+  interface StudioTrack extends TrackRecord {
+    _pendingFile?: File;
+    _previewUrl?: string;
+  }
+
+  declare global {
+    interface Window {
+      showToast?: (msg: string) => void;
+      openDesignStudio?: (tabName?: string) => void;
+      updateHomePlaylist?: (tracks: TrackRecord[], fallbackTitle?: string) => void;
+      playHomeTrack?: (idx: number) => void;
+    }
+  }
+
+  const fab = document.getElementById('design-fab') as HTMLButtonElement | null;
+  const drawer = document.getElementById('design-drawer') as HTMLElement | null;
+
+  if (fab && drawer) {
+    const isDev = drawer.dataset.dev === '1';
+    const initialJson = drawer.dataset.initial || '{}';
+
+    const DEFAULT_STATE: DesignRecord & { playlist: StudioTrack[] } = {
       preset: 'warm-paper',
       nickname: 'Rusu',
       greetingSub: '',
@@ -327,73 +405,22 @@ const initialJson = JSON.stringify(design);
     };
 
     const PRESETS = [
-      {
-        id: 'warm-paper',
-        label: '暖纸暮蓝',
-        bgColor: '#f3eee5',
-        accentColor: '#b85d3b',
-        orbColors: ['#f2c68a', '#92b898', '#94aece', '#e4a286'],
-        orbIntensity: 0.56,
-        bgPattern: 'dots',
-      },
-      {
-        id: 'cream-afternoon',
-        label: '午后奶油',
-        bgColor: '#f9f3e8',
-        accentColor: '#c27b48',
-        orbColors: ['#f6d59c', '#e9c39b', '#f2dfc4', '#e8b594'],
-        orbIntensity: 0.6,
-        bgPattern: 'dots',
-      },
-      {
-        id: 'matcha-forest',
-        label: '森系抹茶',
-        bgColor: '#eef2eb',
-        accentColor: '#567452',
-        orbColors: ['#b6d1ad', '#88b393', '#d4dfc4', '#a8c3a0'],
-        orbIntensity: 0.58,
-        bgPattern: 'grid',
-      },
-      {
-        id: 'sea-salt',
-        label: '海盐薄雾',
-        bgColor: '#edf1f5',
-        accentColor: '#4c6e91',
-        orbColors: ['#a9c5e0', '#b5d4d0', '#cfd7e8', '#9cb8d4'],
-        orbIntensity: 0.6,
-        bgPattern: 'grid',
-      },
-      {
-        id: 'sunset-rose',
-        label: '晚霞玫瑰',
-        bgColor: '#f6eef0',
-        accentColor: '#b25b68',
-        orbColors: ['#f0c1b4', '#e2a6b6', '#f2d3b8', '#d9a4bd'],
-        orbIntensity: 0.56,
-        bgPattern: 'diagonal',
-      },
-      {
-        id: 'minimal-white',
-        label: '极简留白',
-        bgColor: '#f5f5f3',
-        accentColor: '#3a3530',
-        orbColors: ['#e2dfd8', '#d7dde3', '#e8e4dc', '#dde2dd'],
-        orbIntensity: 0.4,
-        bgPattern: 'none',
-      },
+      { id: 'warm-paper', label: '暖纸暮蓝', bgColor: '#f3eee5', accentColor: '#b85d3b', orbColors: ['#f2c68a', '#92b898', '#94aece', '#e4a286'], orbIntensity: 0.56, bgPattern: 'dots' },
+      { id: 'cream-afternoon', label: '午后奶油', bgColor: '#f9f3e8', accentColor: '#c27b48', orbColors: ['#f6d59c', '#e9c39b', '#f2dfc4', '#e8b594'], orbIntensity: 0.6, bgPattern: 'dots' },
+      { id: 'matcha-forest', label: '森系抹茶', bgColor: '#eef2eb', accentColor: '#567452', orbColors: ['#b6d1ad', '#88b393', '#d4dfc4', '#a8c3a0'], orbIntensity: 0.58, bgPattern: 'grid' },
+      { id: 'sea-salt', label: '海盐薄雾', bgColor: '#edf1f5', accentColor: '#4c6e91', orbColors: ['#a9c5e0', '#b5d4d0', '#cfd7e8', '#9cb8d4'], orbIntensity: 0.6, bgPattern: 'grid' },
+      { id: 'sunset-rose', label: '晚霞玫瑰', bgColor: '#f6eef0', accentColor: '#b25b68', orbColors: ['#f0c1b4', '#e2a6b6', '#f2d3b8', '#d9a4bd'], orbIntensity: 0.56, bgPattern: 'diagonal' },
+      { id: 'minimal-white', label: '极简留白', bgColor: '#f5f5f3', accentColor: '#3a3530', orbColors: ['#e2dfd8', '#d7dde3', '#e8e4dc', '#dde2dd'], orbIntensity: 0.4, bgPattern: 'none' },
     ];
 
-    const isBlockedMusicPage = (url) =>
-      /music\.163\.com\/(#\/)?song|y\.qq\.com|kugou\.com|kuwo\.cn|bilibili\.com/i.test(String(url || ''));
-
-    let state;
+    let state: DesignRecord & { playlist: StudioTrack[] };
     try {
       const parsed = JSON.parse(initialJson);
-      let initPlaylist = [];
+      let initPlaylist: StudioTrack[] = [];
       if (Array.isArray(parsed.playlist)) {
         initPlaylist = parsed.playlist
-          .filter((t) => t && t.url && !isBlockedMusicPage(t.url))
-          .map((t, i) => ({
+          .filter((t: TrackRecord) => t && t.url && !isBlockedMusicPage(t.url))
+          .map((t: TrackRecord, i: number) => ({
             id: t.id || `track-${i + 1}`,
             title: String(t.title || `歌曲 ${i + 1}`),
             url: String(t.url),
@@ -416,16 +443,110 @@ const initialJson = JSON.stringify(design);
       state = structuredClone(DEFAULT_STATE);
     }
 
-    let pendingAvatarDataUrl = null;
-    let pendingCoverDataUrl = null;
+    let pendingAvatarDataUrl: string | null = null;
+    let pendingAvatarFile: File | null = null;
+    let pendingCoverDataUrl: string | null = null;
+    let pendingCoverFile: File | null = null;
 
-    const fab = document.getElementById('design-fab');
-    const drawer = document.getElementById('design-drawer');
     const closeBtn = document.getElementById('ds-close');
-    const saveBtn = document.getElementById('ds-save');
+    const saveBtn = document.getElementById('ds-save') as HTMLButtonElement | null;
+    const publishBtn = document.getElementById('ds-publish') as HTMLButtonElement | null;
     const resetBtn = document.getElementById('ds-reset');
     const presetsWrap = document.getElementById('ds-presets');
     const styleTag = document.getElementById('design-vars');
+
+    // Key panel controls
+    const keyToggle = document.getElementById('ds-key-toggle');
+    const keyBox = document.getElementById('ds-key-box');
+    const tokenInput = document.getElementById('ds-gh-token') as HTMLInputElement | null;
+    const keySaveBtn = document.getElementById('ds-gh-save') as HTMLButtonElement | null;
+    const keyClearBtn = document.getElementById('ds-gh-clear') as HTMLButtonElement | null;
+
+    const getSavedToken = () => {
+      try {
+        return localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+      } catch {
+        return '';
+      }
+    };
+
+    const syncKeyUI = () => {
+      const hasToken = Boolean(getSavedToken());
+      if (keyToggle) {
+        keyToggle.classList.toggle('is-linked', hasToken);
+        keyToggle.textContent = hasToken ? '🔑 已登录' : '🔑 密钥';
+      }
+      if (keyClearBtn) keyClearBtn.hidden = !hasToken;
+    };
+
+    const openDrawer = (open: boolean) => {
+      drawer.hidden = !open;
+      fab.setAttribute('aria-expanded', String(open));
+      if (open) {
+        fab.hidden = true;
+      } else {
+        fab.hidden = !(isDev || Boolean(getSavedToken()) || new URLSearchParams(window.location.search).get('studio') === '1');
+      }
+      document.body.classList.toggle('is-studio-open', open);
+    };
+
+    // Initial visibility on live site: completely hidden for ordinary visitors!
+    const hasInitialToken = Boolean(getSavedToken());
+    const forceStudio = new URLSearchParams(window.location.search).get('studio') === '1';
+    syncKeyUI();
+    if (isDev || hasInitialToken || forceStudio) {
+      fab.hidden = false;
+    }
+    if (forceStudio) {
+      openDrawer(true);
+      if (!hasInitialToken && keyBox) {
+        keyBox.hidden = false;
+      }
+    }
+
+    keyToggle?.addEventListener('click', () => {
+      if (!keyBox) return;
+      keyBox.hidden = !keyBox.hidden;
+      if (!keyBox.hidden) tokenInput?.focus();
+    });
+
+    keySaveBtn?.addEventListener('click', async () => {
+      const candidate = (tokenInput?.value || '').trim();
+      if (!candidate) {
+        window.showToast?.('请先粘贴 GitHub 专属密钥');
+        return;
+      }
+      keySaveBtn.disabled = true;
+      const oldText = keySaveBtn.textContent;
+      keySaveBtn.textContent = '验证中…';
+      const res = await verifyToken(candidate);
+      keySaveBtn.disabled = false;
+      keySaveBtn.textContent = oldText;
+      if (!res.ok) {
+        window.showToast?.(res.error || '密钥验证失败');
+        return;
+      }
+      try {
+        localStorage.setItem(TOKEN_STORAGE_KEY, candidate);
+      } catch {}
+      if (tokenInput) tokenInput.value = '';
+      syncKeyUI();
+      if (keyBox) keyBox.hidden = true;
+      window.showToast?.('密钥验证成功，现在可直接保存并同步上线！');
+    });
+
+    keyClearBtn?.addEventListener('click', () => {
+      if (!window.confirm('退出后当前浏览器会清除保存的密钥，确定退出吗？')) return;
+      try {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+      } catch {}
+      syncKeyUI();
+      window.showToast?.('已退出密钥登录');
+      if (!isDev) {
+        openDrawer(false);
+        fab.hidden = true;
+      }
+    });
 
     // Render preset buttons
     if (presetsWrap) {
@@ -439,6 +560,82 @@ const initialJson = JSON.stringify(design);
           <span>${p.label}</span>
         </button>
       `).join('');
+    }
+
+    const escAttr = (str: unknown) =>
+      String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    const getPreviewTracks = (): TrackRecord[] =>
+      (state.playlist || []).map((t) => ({
+        id: t.id,
+        title: t.title,
+        url: t._previewUrl || t.url,
+      }));
+
+    const getCleanDesignRecord = (): DesignRecord => {
+      const cleanPlaylist: TrackRecord[] = (state.playlist || []).map((t, i) => ({
+        id: t.id || `track-${i + 1}`,
+        title: String(t.title || `歌曲 ${i + 1}`).trim() || `歌曲 ${i + 1}`,
+        url: t.url,
+      }));
+      return {
+        preset: state.preset,
+        nickname: state.nickname,
+        greetingSub: state.greetingSub,
+        musicTitle: state.musicTitle,
+        musicUrl: cleanPlaylist[0]?.url || '',
+        playlist: cleanPlaylist,
+        avatar: state.avatar,
+        coverArt: state.coverArt,
+        accentColor: state.accentColor,
+        bgColor: state.bgColor,
+        orbColors: [...state.orbColors],
+        orbIntensity: state.orbIntensity,
+        bgPattern: state.bgPattern,
+        patternOpacity: state.patternOpacity,
+        cardRadius: state.cardRadius,
+        cardOpacity: state.cardOpacity,
+        cardBlur: state.cardBlur,
+        fontStyle: state.fontStyle,
+        widgets: { ...state.widgets },
+        socials: { ...state.socials },
+      };
+    };
+
+    function renderPlaylist() {
+      const listEl = document.getElementById('ds-playlist-list');
+      const countEl = document.getElementById('ds-playlist-count');
+      const tracks = Array.isArray(state.playlist) ? state.playlist : [];
+      if (countEl) countEl.textContent = `${tracks.length} 首`;
+      if (!listEl) return;
+      if (tracks.length === 0) {
+        listEl.innerHTML = '<div class="ds-playlist-empty">当前为内置轻音乐，上传多首歌后访客即可自由切歌</div>';
+        return;
+      }
+      listEl.innerHTML = tracks
+        .map(
+          (t, i) => `
+          <div class="ds-track-row" data-track-idx="${i}">
+            <input type="text" class="ds-track-title" data-track-title="${i}" maxlength="48" value="${escAttr(t.title)}" aria-label="歌曲名称" />
+            <div class="ds-track-actions">
+              <button type="button" class="ds-track-btn" data-track-play="${i}" title="试听这首">▶</button>
+              <button type="button" class="ds-track-btn" data-track-up="${i}" title="上移" ${i === 0 ? 'disabled' : ''}>↑</button>
+              <button type="button" class="ds-track-btn" data-track-down="${i}" title="下移" ${i === tracks.length - 1 ? 'disabled' : ''}>↓</button>
+              <button type="button" class="ds-track-btn is-danger" data-track-del="${i}" title="移除">×</button>
+            </div>
+          </div>`
+        )
+        .join('');
+    }
+
+    function syncPlaylistState() {
+      state.musicUrl = state.playlist[0]?.url || '';
+      renderPlaylist();
+      window.updateHomePlaylist?.(getPreviewTracks(), state.musicTitle || 'Warm Piano');
     }
 
     function applyStateToDOM() {
@@ -465,11 +662,10 @@ const initialJson = JSON.stringify(design);
       document.documentElement.setAttribute('data-bg-pattern', state.bgPattern);
       document.documentElement.setAttribute('data-font-style', state.fontStyle);
 
-      // Update live bound content
       document.querySelectorAll('[data-bind-nickname]').forEach((el) => {
         el.textContent = state.nickname || 'Rusu';
       });
-      document.querySelectorAll('[data-bind-sub]').forEach((el) => {
+      document.querySelectorAll<HTMLElement>('[data-bind-sub]').forEach((el) => {
         el.textContent = state.greetingSub || '';
         el.hidden = !state.greetingSub;
       });
@@ -478,7 +674,7 @@ const initialJson = JSON.stringify(design);
           el.textContent = state.musicTitle || 'Warm Piano';
         });
       }
-      window.updateHomePlaylist?.(state.playlist || [], state.musicTitle || 'Warm Piano');
+      window.updateHomePlaylist?.(getPreviewTracks(), state.musicTitle || 'Warm Piano');
       document.querySelectorAll('[data-bind-avatar]').forEach((img) => {
         img.setAttribute('src', pendingAvatarDataUrl || state.avatar);
       });
@@ -486,20 +682,18 @@ const initialJson = JSON.stringify(design);
         img.setAttribute('src', pendingCoverDataUrl || state.coverArt);
       });
 
-      // Toggle widgets live
       Object.entries(state.widgets).forEach(([key, visible]) => {
-        document.querySelectorAll(`[data-widget="${key}"]`).forEach((el) => {
+        document.querySelectorAll<HTMLElement>(`[data-widget="${key}"]`).forEach((el) => {
           el.hidden = !visible;
         });
       });
 
-      // Live toggle social buttons on homepage when configured
       if (state.socials) {
         let anyConfigured = false;
         Object.entries(state.socials).forEach(([platform, val]) => {
           const clean = String(val || '').trim();
           if (clean) anyConfigured = true;
-          document.querySelectorAll(`[data-social-platform="${platform}"]`).forEach((el) => {
+          document.querySelectorAll<HTMLElement>(`[data-social-platform="${platform}"]`).forEach((el) => {
             el.hidden = !clean;
             if (clean) {
               if (el.tagName === 'A') el.setAttribute('href', clean);
@@ -508,7 +702,7 @@ const initialJson = JSON.stringify(design);
             }
           });
         });
-        document.querySelectorAll('[data-social-empty-btn]').forEach((el) => {
+        document.querySelectorAll<HTMLElement>('[data-social-empty-btn]').forEach((el) => {
           el.hidden = anyConfigured;
         });
       }
@@ -517,11 +711,11 @@ const initialJson = JSON.stringify(design);
     }
 
     function syncControls() {
-      const setVal = (id, val) => {
-        const el = document.getElementById(id);
+      const setVal = (id: string, val: string | number) => {
+        const el = document.getElementById(id) as HTMLInputElement | null;
         if (el) el.value = String(val);
       };
-      const setText = (id, txt) => {
+      const setText = (id: string, txt: string) => {
         const el = document.getElementById(id);
         if (el) el.textContent = txt;
       };
@@ -556,27 +750,20 @@ const initialJson = JSON.stringify(design);
       document.querySelectorAll('#ds-font-seg button').forEach((btn) => {
         btn.classList.toggle('is-active', btn.getAttribute('data-font') === state.fontStyle);
       });
-      document.querySelectorAll('#ds-widgets-list input[type="checkbox"]').forEach((cb) => {
+      document.querySelectorAll<HTMLInputElement>('#ds-widgets-list input[type="checkbox"]').forEach((cb) => {
         const key = cb.getAttribute('data-w');
         if (key) cb.checked = state.widgets[key] !== false;
       });
     }
 
-    function openDrawer(open) {
-      if (!drawer || !fab) return;
-      drawer.hidden = !open;
-      fab.setAttribute('aria-expanded', String(open));
-      fab.hidden = open;
-      document.body.classList.toggle('is-studio-open', open);
-    }
-
-    function activateTab(target) {
+    function activateTab(target: string | null) {
+      if (!target) return;
       document.querySelectorAll('[data-ds-tab]').forEach((t) => {
         const active = t.getAttribute('data-ds-tab') === target;
         t.classList.toggle('is-active', active);
         t.setAttribute('aria-selected', String(active));
       });
-      document.querySelectorAll('[data-ds-panel]').forEach((p) => {
+      document.querySelectorAll<HTMLElement>('[data-ds-panel]').forEach((p) => {
         p.hidden = p.getAttribute('data-ds-panel') !== target;
       });
     }
@@ -586,17 +773,15 @@ const initialJson = JSON.stringify(design);
       if (tabName) activateTab(tabName);
     };
 
-    fab?.addEventListener('click', () => openDrawer(true));
+    fab.addEventListener('click', () => openDrawer(true));
     closeBtn?.addEventListener('click', () => openDrawer(false));
 
-    // Tabs
     document.querySelectorAll('[data-ds-tab]').forEach((tab) => {
       tab.addEventListener('click', () => activateTab(tab.getAttribute('data-ds-tab')));
     });
 
-    // Presets
     presetsWrap?.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-preset]');
+      const btn = (e.target as HTMLElement).closest('[data-preset]');
       if (!btn) return;
       const preset = PRESETS.find((p) => p.id === btn.getAttribute('data-preset'));
       if (!preset) return;
@@ -609,182 +794,133 @@ const initialJson = JSON.stringify(design);
       applyStateToDOM();
     });
 
-    // Colors
     document.getElementById('ds-accent')?.addEventListener('input', (e) => {
       state.preset = 'custom';
-      state.accentColor = e.target.value;
+      state.accentColor = (e.target as HTMLInputElement).value;
       applyStateToDOM();
     });
     document.getElementById('ds-bg')?.addEventListener('input', (e) => {
       state.preset = 'custom';
-      state.bgColor = e.target.value;
+      state.bgColor = (e.target as HTMLInputElement).value;
       applyStateToDOM();
     });
     [0, 1, 2, 3].forEach((i) => {
       document.getElementById(`ds-orb-${i}`)?.addEventListener('input', (e) => {
         state.preset = 'custom';
-        state.orbColors[i] = e.target.value;
+        state.orbColors[i] = (e.target as HTMLInputElement).value;
         applyStateToDOM();
       });
     });
 
-    // Pattern & Font segmented controls
     document.getElementById('ds-pattern-seg')?.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-pattern]');
+      const btn = (e.target as HTMLElement).closest('[data-pattern]');
       if (!btn) return;
       state.preset = 'custom';
-      state.bgPattern = btn.getAttribute('data-pattern');
+      state.bgPattern = btn.getAttribute('data-pattern') || 'grid';
       applyStateToDOM();
     });
     document.getElementById('ds-font-seg')?.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-font]');
+      const btn = (e.target as HTMLElement).closest('[data-font]');
       if (!btn) return;
-      state.fontStyle = btn.getAttribute('data-font');
+      state.fontStyle = btn.getAttribute('data-font') || 'serif';
       applyStateToDOM();
     });
 
-    // Sliders
-    document.getElementById('ds-orb-intensity')?.addEventListener('input', (e) => {
-      state.orbIntensity = Number(e.target.value) / 100;
-      applyStateToDOM();
-    });
-    document.getElementById('ds-pattern-opacity')?.addEventListener('input', (e) => {
-      state.patternOpacity = Number(e.target.value) / 100;
-      applyStateToDOM();
-    });
-    document.getElementById('ds-radius')?.addEventListener('input', (e) => {
-      state.cardRadius = Number(e.target.value);
-      applyStateToDOM();
-    });
-    document.getElementById('ds-opacity')?.addEventListener('input', (e) => {
-      state.cardOpacity = Number(e.target.value) / 100;
-      applyStateToDOM();
-    });
-    document.getElementById('ds-blur')?.addEventListener('input', (e) => {
-      state.cardBlur = Number(e.target.value);
-      applyStateToDOM();
-    });
+    const bindRange = (id: string, cb: (v: number) => void) => {
+      document.getElementById(id)?.addEventListener('input', (e) => {
+        cb(Number((e.target as HTMLInputElement).value));
+        applyStateToDOM();
+      });
+    };
+    bindRange('ds-orb-intensity', (v) => { state.orbIntensity = v / 100; });
+    bindRange('ds-pattern-opacity', (v) => { state.patternOpacity = v / 100; });
+    bindRange('ds-radius', (v) => { state.cardRadius = v; });
+    bindRange('ds-opacity', (v) => { state.cardOpacity = v / 100; });
+    bindRange('ds-blur', (v) => { state.cardBlur = v; });
 
-    // Widget toggles
     document.querySelectorAll('#ds-widgets-list input[type="checkbox"]').forEach((cb) => {
       cb.addEventListener('change', (e) => {
-        const key = e.target.getAttribute('data-w');
+        const input = e.target as HTMLInputElement;
+        const key = input.getAttribute('data-w');
         if (key) {
-          state.widgets[key] = e.target.checked;
+          state.widgets[key] = input.checked;
           applyStateToDOM();
         }
       });
     });
 
-    // Text inputs
     document.getElementById('ds-nickname')?.addEventListener('input', (e) => {
-      state.nickname = e.target.value;
+      state.nickname = (e.target as HTMLInputElement).value;
       applyStateToDOM();
     });
     document.getElementById('ds-sub')?.addEventListener('input', (e) => {
-      state.greetingSub = e.target.value;
+      state.greetingSub = (e.target as HTMLInputElement).value;
       applyStateToDOM();
     });
-    const escAttr = (str) =>
-      String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/"/g, '&quot;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-
-    function renderPlaylist() {
-      const listEl = document.getElementById('ds-playlist-list');
-      const countEl = document.getElementById('ds-playlist-count');
-      const tracks = Array.isArray(state.playlist) ? state.playlist : [];
-      if (countEl) countEl.textContent = `${tracks.length} 首`;
-      if (!listEl) return;
-      if (tracks.length === 0) {
-        listEl.innerHTML = '<div class="ds-playlist-empty">当前为内置轻音乐，上传多首歌后访客即可自由切歌</div>';
-        return;
-      }
-      listEl.innerHTML = tracks
-        .map(
-          (t, i) => `
-          <div class="ds-track-row" data-track-idx="${i}">
-            <input type="text" class="ds-track-title" data-track-title="${i}" maxlength="48" value="${escAttr(t.title)}" aria-label="歌曲名称" />
-            <div class="ds-track-actions">
-              <button type="button" class="ds-track-btn" data-track-play="${i}" title="试听这首">▶</button>
-              <button type="button" class="ds-track-btn" data-track-up="${i}" title="上移" ${i === 0 ? 'disabled' : ''}>↑</button>
-              <button type="button" class="ds-track-btn" data-track-down="${i}" title="下移" ${i === tracks.length - 1 ? 'disabled' : ''}>↓</button>
-              <button type="button" class="ds-track-btn is-danger" data-track-del="${i}" title="移除">×</button>
-            </div>
-          </div>`
-        )
-        .join('');
-    }
-
-    function syncPlaylistState() {
-      state.musicUrl = state.playlist[0]?.url || '';
-      renderPlaylist();
-      window.updateHomePlaylist?.(state.playlist, state.musicTitle || 'Warm Piano');
-    }
-
     document.getElementById('ds-music-title')?.addEventListener('input', (e) => {
-      state.musicTitle = e.target.value;
+      state.musicTitle = (e.target as HTMLInputElement).value;
       if (state.playlist.length === 0) {
         document.querySelectorAll('[data-bind-music]').forEach((el) => {
           el.textContent = state.musicTitle || 'Warm Piano';
         });
       }
-      window.updateHomePlaylist?.(state.playlist, state.musicTitle || 'Warm Piano');
+      window.updateHomePlaylist?.(getPreviewTracks(), state.musicTitle || 'Warm Piano');
     });
 
-    // Playlist item interactions (rename, preview, reorder, delete)
     document.getElementById('ds-playlist-list')?.addEventListener('input', (e) => {
-      const input = e.target.closest('[data-track-title]');
+      const input = (e.target as HTMLElement).closest('[data-track-title]') as HTMLInputElement | null;
       if (!input) return;
       const idx = Number(input.getAttribute('data-track-title'));
       if (state.playlist[idx]) {
         state.playlist[idx].title = input.value;
-        window.updateHomePlaylist?.(state.playlist, state.musicTitle || 'Warm Piano');
+        window.updateHomePlaylist?.(getPreviewTracks(), state.musicTitle || 'Warm Piano');
       }
     });
 
     document.getElementById('ds-playlist-list')?.addEventListener('click', (e) => {
-      const playBtn = e.target.closest('[data-track-play]');
-      if (playBtn) {
-        const idx = Number(playBtn.getAttribute('data-track-play'));
-        window.updateHomePlaylist?.(state.playlist, state.musicTitle || 'Warm Piano');
+      const target = e.target as HTMLElement;
+      const playB = target.closest('[data-track-play]');
+      if (playB) {
+        const idx = Number(playB.getAttribute('data-track-play'));
+        window.updateHomePlaylist?.(getPreviewTracks(), state.musicTitle || 'Warm Piano');
         window.playHomeTrack?.(idx);
         return;
       }
-      const upBtn = e.target.closest('[data-track-up]');
-      if (upBtn) {
-        const idx = Number(upBtn.getAttribute('data-track-up'));
+      const upB = target.closest('[data-track-up]');
+      if (upB) {
+        const idx = Number(upB.getAttribute('data-track-up'));
         if (idx > 0) {
           [state.playlist[idx - 1], state.playlist[idx]] = [state.playlist[idx], state.playlist[idx - 1]];
           syncPlaylistState();
         }
         return;
       }
-      const downBtn = e.target.closest('[data-track-down]');
-      if (downBtn) {
-        const idx = Number(downBtn.getAttribute('data-track-down'));
+      const downB = target.closest('[data-track-down]');
+      if (downB) {
+        const idx = Number(downB.getAttribute('data-track-down'));
         if (idx < state.playlist.length - 1) {
           [state.playlist[idx], state.playlist[idx + 1]] = [state.playlist[idx + 1], state.playlist[idx]];
           syncPlaylistState();
         }
         return;
       }
-      const delBtn = e.target.closest('[data-track-del]');
-      if (delBtn) {
-        const idx = Number(delBtn.getAttribute('data-track-del'));
-        state.playlist.splice(idx, 1);
+      const delB = target.closest('[data-track-del]');
+      if (delB) {
+        const idx = Number(delB.getAttribute('data-track-del'));
+        const removed = state.playlist.splice(idx, 1)[0];
+        if (removed?._previewUrl) URL.revokeObjectURL(removed._previewUrl);
         syncPlaylistState();
         window.showToast?.('已移除歌曲（保存后生效）');
       }
     });
 
-    // Direct audio link adder with NetEase/QQ webpage guard
     document.getElementById('ds-music-link-add')?.addEventListener('click', () => {
-      const input = document.getElementById('ds-music-link-input');
+      const input = document.getElementById('ds-music-link-input') as HTMLInputElement | null;
       const raw = String(input?.value || '').trim();
-      if (!raw) return window.showToast?.('请先粘贴音频直链');
+      if (!raw) {
+        window.showToast?.('请先粘贴音频直链');
+        return;
+      }
       if (isBlockedMusicPage(raw)) {
         window.showToast?.('网易云/QQ音乐网页链接无法直接播放，请上传本地 MP3/M4A 音频文件');
         return;
@@ -803,90 +939,105 @@ const initialJson = JSON.stringify(design);
         const clean = lastSeg.replace(/\.[^.]+$/, '').trim();
         if (clean) guessTitle = clean.slice(0, 48);
       } catch {}
-      state.playlist.push({
-        id: `track-${Date.now()}`,
-        title: guessTitle,
-        url: raw,
-      });
+      state.playlist.push({ id: `track-${Date.now()}`, title: guessTitle, url: raw });
       if (input) input.value = '';
       syncPlaylistState();
-      window.showToast?.('已添加到歌单，记得点「保存到项目」');
+      window.showToast?.('已添加到歌单，记得点保存按钮');
     });
 
-    // Batch local audio upload
     document.getElementById('ds-music-files')?.addEventListener('change', async (e) => {
-      const files = Array.from(e.target.files || []);
+      const input = e.target as HTMLInputElement;
+      const files = Array.from(input.files || []);
       if (files.length === 0) return;
       const remaining = 30 - state.playlist.length;
       if (remaining <= 0) {
         window.showToast?.('歌单最多支持 30 首歌曲');
-        e.target.value = '';
+        input.value = '';
         return;
       }
       const batch = files.slice(0, remaining);
-      window.showToast?.(`正在上传 ${batch.length} 首音乐…`);
+      const maxSize = isDev ? 18 * 1024 * 1024 : 15 * 1024 * 1024;
       let added = 0;
       let failed = 0;
+      window.showToast?.(`正在添加 ${batch.length} 首音乐…`);
+
       for (let i = 0; i < batch.length; i++) {
         const file = batch[i];
-        if (file.size > 18 * 1024 * 1024) {
+        if (file.size > maxSize) {
           failed += 1;
           continue;
         }
-        try {
-          const res = await fetch(`/__api/upload-audio?name=${encodeURIComponent(file.name)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': file.type || 'application/octet-stream' },
-            body: file,
-          });
-          const data = await res.json();
-          if (!res.ok || !data.ok) throw new Error(data.error || '上传失败');
-          const title = file.name.replace(/\.[^.]+$/, '').trim().slice(0, 48) || `歌曲 ${state.playlist.length + 1}`;
+        const title = file.name.replace(/\.[^.]+$/, '').trim().slice(0, 48) || `歌曲 ${state.playlist.length + 1}`;
+        const ext = (file.name.split('.').pop() || 'mp3').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp3';
+        if (isDev) {
+          try {
+            const res = await fetch(`/__api/upload-audio?name=${encodeURIComponent(file.name)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': file.type || 'application/octet-stream' },
+              body: file,
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.error || '上传失败');
+            state.playlist.push({
+              id: `track-${Date.now()}-${i}`,
+              title,
+              url: data.url,
+              _pendingFile: file,
+            });
+            added += 1;
+          } catch {
+            failed += 1;
+          }
+        } else {
           state.playlist.push({
             id: `track-${Date.now()}-${i}`,
             title,
-            url: data.url,
+            url: `/audio/bgm-${Date.now()}-${i}.${ext}`,
+            _pendingFile: file,
+            _previewUrl: URL.createObjectURL(file),
           });
           added += 1;
-        } catch {
-          failed += 1;
         }
       }
-      e.target.value = '';
+      input.value = '';
       if (added > 0) {
         syncPlaylistState();
-        const suffix = failed > 0 ? `（${failed} 首超过 18MB 或格式不支持）` : '';
-        window.showToast?.(`已添加 ${added} 首歌曲${suffix}，记得点「保存到项目」`);
+        const suffix = failed > 0 ? `（${failed} 首超限或失败）` : '';
+        window.showToast?.(`已添加 ${added} 首歌曲${suffix}，记得点底部保存按钮`);
       } else {
-        window.showToast?.('上传失败，请确认文件为 18MB 以内的 MP3/M4A/WAV');
+        window.showToast?.('添加失败，请确认文件为 15MB 以内的 MP3/M4A/WAV');
       }
     });
 
-    // Social links inputs
     ['github', 'bilibili', 'xiaohongshu', 'douyin', 'weibo', 'email', 'wechat'].forEach((platform) => {
       document.getElementById(`ds-soc-${platform}`)?.addEventListener('input', (e) => {
         if (!state.socials) state.socials = {};
-        state.socials[platform] = e.target.value;
+        state.socials[platform] = (e.target as HTMLInputElement).value;
         applyStateToDOM();
       });
     });
 
-    // Image uploads (live preview via FileReader)
-    const bindImageUpload = (inputId, kind) => {
+    const bindImageUpload = (inputId: string, kind: 'avatar' | 'cover') => {
       document.getElementById(inputId)?.addEventListener('change', (e) => {
-        const file = e.target.files?.[0];
+        const input = e.target as HTMLInputElement;
+        const file = input.files?.[0];
         if (!file) return;
-        if (file.size > 5 * 1024 * 1024) {
-          window.showToast?.('图片请控制在 5MB 以内');
+        if (file.size > 6 * 1024 * 1024) {
+          window.showToast?.('图片请控制在 6MB 以内');
           return;
         }
         const reader = new FileReader();
         reader.onload = () => {
           if (typeof reader.result === 'string') {
-            if (kind === 'avatar') pendingAvatarDataUrl = reader.result;
-            else pendingCoverDataUrl = reader.result;
+            if (kind === 'avatar') {
+              pendingAvatarDataUrl = reader.result;
+              pendingAvatarFile = file;
+            } else {
+              pendingCoverDataUrl = reader.result;
+              pendingCoverFile = file;
+            }
             applyStateToDOM();
-            window.showToast?.('已预览，记得点击「保存到项目」');
+            window.showToast?.('已预览，记得点底部保存按钮');
           }
         };
         reader.readAsDataURL(file);
@@ -895,39 +1046,119 @@ const initialJson = JSON.stringify(design);
     bindImageUpload('ds-avatar-file', 'avatar');
     bindImageUpload('ds-cover-file', 'cover');
 
-    // Reset
     resetBtn?.addEventListener('click', () => {
       state = structuredClone(DEFAULT_STATE);
       pendingAvatarDataUrl = null;
+      pendingAvatarFile = null;
       pendingCoverDataUrl = null;
+      pendingCoverFile = null;
       applyStateToDOM();
       window.showToast?.('已恢复默认预览（点击保存后生效）');
     });
 
-    // Save to local project via Vite dev middleware
+    async function saveLocal(): Promise<boolean> {
+      const clean = getCleanDesignRecord();
+      const res = await fetch('/__api/save-design', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...clean,
+          avatarDataUrl: pendingAvatarDataUrl,
+          coverDataUrl: pendingCoverDataUrl,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || '保存失败');
+      state.avatar = data.design.avatar;
+      state.coverArt = data.design.coverArt;
+      pendingAvatarDataUrl = null;
+      pendingCoverDataUrl = null;
+      return true;
+    }
+
+    async function publishDesignToGitHub(triggerBtn: HTMLButtonElement | null): Promise<boolean> {
+      const savedToken = getSavedToken();
+      if (!savedToken) {
+        if (keyBox) keyBox.hidden = false;
+        tokenInput?.focus();
+        window.showToast?.('请先在上方粘贴 GitHub 专属密钥再同步上线');
+        return false;
+      }
+      if (triggerBtn) {
+        triggerBtn.disabled = true;
+        triggerBtn.dataset.orig = triggerBtn.textContent || '';
+        triggerBtn.textContent = '同步中…';
+      }
+      try {
+        const clean = getCleanDesignRecord();
+        const upserts: CommitUpsert[] = [];
+
+        if (pendingAvatarFile) {
+          const avAssets = await makeAvatarAssets(pendingAvatarFile);
+          clean.avatar = '/images/avatar.jpg';
+          state.avatar = '/images/avatar.jpg';
+          upserts.push({ path: 'public/images/avatar.jpg', base64: avAssets.avatarJpg });
+          upserts.push({ path: 'public/favicon.png', base64: avAssets.faviconPng });
+          upserts.push({ path: 'public/apple-touch-icon.png', base64: avAssets.touchPng });
+        }
+
+        if (pendingCoverFile) {
+          const cImg = await compressImageToWebp(pendingCoverFile, 1400, 0.82);
+          const coverPath = `/images/custom-cover.${cImg.ext}`;
+          clean.coverArt = coverPath;
+          state.coverArt = coverPath;
+          upserts.push({ path: `public${coverPath}`, base64: cImg.base64 });
+        }
+
+        for (const t of state.playlist) {
+          if (t._pendingFile) {
+            const b64 = await blobToBase64(t._pendingFile);
+            upserts.push({ path: `public${t.url}`, base64: b64 });
+          }
+        }
+
+        upserts.push({
+          path: 'src/data/design.json',
+          base64: utf8ToBase64(`${JSON.stringify(clean, null, 2)}\n`),
+        });
+
+        await commitFiles(savedToken, 'Update design, socials and playlist from Design Studio', upserts);
+        pendingAvatarFile = null;
+        pendingAvatarDataUrl = null;
+        pendingCoverFile = null;
+        pendingCoverDataUrl = null;
+        state.playlist.forEach((t) => {
+          t._pendingFile = undefined;
+          if (t._previewUrl) {
+            URL.revokeObjectURL(t._previewUrl);
+            t._previewUrl = undefined;
+          }
+        });
+        window.showToast?.('✅ 已同步到 GitHub！约 45~60 秒后全网生效');
+        return true;
+      } catch (err) {
+        window.showToast?.(err instanceof Error ? err.message : '同步失败，请检查密钥权限');
+        return false;
+      } finally {
+        if (triggerBtn) {
+          triggerBtn.disabled = false;
+          triggerBtn.textContent = triggerBtn.dataset.orig || (isDev ? '☁ 同步上线' : '保存并同步上线');
+        }
+      }
+    }
+
     saveBtn?.addEventListener('click', async () => {
+      if (!isDev) {
+        await publishDesignToGitHub(saveBtn);
+        return;
+      }
       saveBtn.disabled = true;
       const oldText = saveBtn.textContent;
       saveBtn.textContent = '保存中…';
       try {
-        const res = await fetch('/__api/save-design', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...state,
-            avatarDataUrl: pendingAvatarDataUrl,
-            coverDataUrl: pendingCoverDataUrl,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || '保存失败');
-        }
-        state = data.design;
-        pendingAvatarDataUrl = null;
-        pendingCoverDataUrl = null;
-        window.showToast?.('已永久保存到项目');
-      } catch (err) {
+        await saveLocal();
+        window.showToast?.('已永久保存到本地项目');
+      } catch {
         window.showToast?.('保存失败，请确认本地预览服务正在运行');
       } finally {
         saveBtn.disabled = false;
@@ -935,7 +1166,15 @@ const initialJson = JSON.stringify(design);
       }
     });
 
-    // Initial control sync
+    publishBtn?.addEventListener('click', async () => {
+      try {
+        await saveLocal();
+      } catch {
+        // Best-effort local save
+      }
+      await publishDesignToGitHub(publishBtn);
+    });
+
     syncControls();
-  })();
+  }
 </script>

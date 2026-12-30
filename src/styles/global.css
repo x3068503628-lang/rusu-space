@@ -1920,8 +1920,86 @@ button { cursor: pointer; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 15px 18px 12px;
+  padding: 15px 14px 12px 18px;
   border-bottom: 1px solid var(--border-subtle);
+}
+
+.ds-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ds-key-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-alt);
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.ds-key-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ds-key-btn.is-linked {
+  border-color: rgba(78, 154, 98, 0.4);
+  background: rgba(78, 154, 98, 0.12);
+  color: #3a7c4d;
+}
+
+.ds-key-box {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--accent) 5%, var(--bg-card));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ds-key-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ds-key-row .ds-input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  font-size: 0.78rem;
+}
+
+.ds-key-save-btn,
+.ds-key-clear-btn {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 0.74rem;
+}
+
+.ds-key-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.ds-key-meta a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.ds-key-meta a:hover {
+  text-decoration: underline;
 }
 
 .ds-title {
@@ -2364,6 +2442,28 @@ button { cursor: pointer; }
   padding: 12px 16px 14px;
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-card);
+}
+
+.ds-footer.has-publish {
+  grid-template-columns: 0.85fr 1fr 1.05fr;
+  gap: 6px;
+  padding: 10px 12px 12px;
+}
+
+.ds-footer.has-publish .ds-btn {
+  font-size: 0.74rem;
+  padding: 0 6px;
+}
+
+.ds-btn-publish {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ds-btn-publish:hover {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .ds-btn {

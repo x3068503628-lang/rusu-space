@@ -2,7 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
-<BaseLayout title="在线管理" description="Rusu 网站在线管理后台" noIndex={true}>
+<BaseLayout title="在线管理" description="Rusu 网站在线管理后台" noIndex={true} hideStudio={true}>
   <div class="page-shell admin-shell">
     <!-- ========== LOGIN VIEW ========== -->
     <section id="admin-login-view" class="bento-card admin-login-card reveal">
@@ -63,6 +63,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <span id="admin-user-label" class="admin-muted"></span>
         </div>
         <div class="admin-topbar-actions">
+          <a href="/?studio=1" class="admin-chip-btn">🎨 调外观</a>
           <button type="button" id="btn-admin-refresh" class="admin-chip-btn">↻ 刷新</button>
           <button type="button" id="btn-admin-logout" class="admin-chip-btn">退出</button>
         </div>

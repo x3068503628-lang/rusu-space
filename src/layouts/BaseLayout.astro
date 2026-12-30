@@ -11,9 +11,10 @@ interface Props {
   description?: string;
   isHome?: boolean;
   noIndex?: boolean;
+  hideStudio?: boolean;
 }
 
-const { title, description = SITE.description, isHome = false, noIndex = false } = Astro.props;
+const { title, description = SITE.description, isHome = false, noIndex = false, hideStudio = false } = Astro.props;
 const displayName = design.nickname || SITE.title;
 const pageTitle = title ? `${title} · ${displayName}` : displayName;
 const year = new Date().getFullYear();
@@ -103,7 +104,7 @@ const designVarsCss = `
       )
     }
 
-    {import.meta.env.DEV && <DesignStudio design={design} />}
+    {!hideStudio && <DesignStudio design={design} />}
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
