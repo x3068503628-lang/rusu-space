@@ -172,6 +172,34 @@ function ensureSafeFilePath(baseDir, slug) {
   return resolved;
 }
 
+async function syncAvatarFavicon(avatarPublicPath, rootDir) {
+  try {
+    const absAvatar = path.join(rootDir, 'public', avatarPublicPath.replace(/^\//, ''));
+    if (!fs.existsSync(absAvatar)) return;
+    const { default: sharp } = await import('sharp');
+    const circleMask = Buffer.from(
+      '<svg width="128" height="128" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg"><circle cx="64" cy="64" r="64" fill="#fff"/></svg>'
+    );
+    const roundMask = Buffer.from(
+      '<svg width="180" height="180" viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg"><rect width="180" height="180" rx="38" ry="38" fill="#fff"/></svg>'
+    );
+    await sharp(absAvatar)
+      .rotate()
+      .resize(128, 128, { fit: 'cover' })
+      .composite([{ input: circleMask, blend: 'dest-in' }])
+      .png({ compressionLevel: 9 })
+      .toFile(path.join(rootDir, 'public', 'favicon.png'));
+    await sharp(absAvatar)
+      .rotate()
+      .resize(180, 180, { fit: 'cover' })
+      .composite([{ input: roundMask, blend: 'dest-in' }])
+      .png({ compressionLevel: 9 })
+      .toFile(path.join(rootDir, 'public', 'apple-touch-icon.png'));
+  } catch {
+    // Ignore favicon sync failure if sharp is unavailable
+  }
+}
+
 export function localCmsPlugin() {
   return {
     name: 'local-cms-plugin',
@@ -207,7 +235,10 @@ export function localCmsPlugin() {
 
           if (payload.avatarDataUrl) {
             const saved = await saveDataImage(payload.avatarDataUrl, 'custom-avatar', publicImagesDir, '/images');
-            if (saved) avatarPath = saved;
+            if (saved) {
+              avatarPath = saved;
+              await syncAvatarFavicon(saved, rootDir);
+            }
           }
           if (payload.coverDataUrl) {
             const saved = await saveDataImage(payload.coverDataUrl, 'custom-cover', publicImagesDir, '/images');
