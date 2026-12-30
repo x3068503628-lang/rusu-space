@@ -104,7 +104,7 @@ const designVarsCss = `
       )
     }
 
-    {!hideStudio && <DesignStudio design={design} />}
+    {!hideStudio && <DesignStudio design={design} hideFab={isHome} />}
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 

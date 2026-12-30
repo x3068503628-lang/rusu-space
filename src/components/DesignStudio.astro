@@ -24,9 +24,10 @@ interface DesignConfig {
 
 interface Props {
   design: DesignConfig;
+  hideFab?: boolean;
 }
 
-const { design } = Astro.props;
+const { design, hideFab = false } = Astro.props;
 const initialJson = JSON.stringify(design);
 const isDev = import.meta.env.DEV;
 ---
@@ -38,7 +39,7 @@ const isDev = import.meta.env.DEV;
   aria-expanded="false"
   aria-controls="design-drawer"
   title="可视化调整网页外观（无需写代码）"
-  hidden={!isDev}
+  hidden={hideFab || !isDev}
 >
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <circle cx="13.5" cy="6.5" r="1.2" fill="currentColor"></circle>
@@ -56,6 +57,7 @@ const isDev = import.meta.env.DEV;
   aria-label="可视化外观设计面板"
   data-initial={initialJson}
   data-dev={isDev ? '1' : '0'}
+  data-hide-fab={hideFab ? '1' : '0'}
   hidden
 >
   <header class="ds-header">
@@ -85,6 +87,35 @@ const isDev = import.meta.env.DEV;
       <button type="button" id="ds-gh-clear" class="ds-btn ds-key-clear-btn" hidden>退出</button>
     </div>
     <div class="ds-key-meta">
+      <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">获取密钥 ↗</a>
+      <span aria-hidden="true">·</span>
+      <a href="/admin">完整内容后台 (/admin) ↗</a>
+    </div>
+  </section>
+
+  <section id="ds-lock-view" class="ds-lock-view" aria-label="站长密钥验证" hidden>
+    <div class="ds-lock-badge" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="11" width="16" height="10" rx="2.5"></rect>
+        <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+      </svg>
+    </div>
+    <h3>站长专属 · 外观设计</h3>
+    <p>输入你的 GitHub 专属密钥验证后，即可实时调整配色、歌单与社交资料并同步上线。</p>
+    <input
+      type="password"
+      id="ds-lock-token"
+      class="ds-input"
+      placeholder="粘贴 GitHub 专属密钥 (github_pat_...)"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+    />
+    <div id="ds-lock-error" class="ds-lock-error" hidden></div>
+    <button type="button" id="ds-lock-submit" class="ds-btn ds-btn-primary ds-lock-submit">
+      验证并解锁
+    </button>
+    <div class="ds-key-meta" style="justify-content:center;margin-top:4px;">
       <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">获取密钥 ↗</a>
       <span aria-hidden="true">·</span>
       <a href="/admin">完整内容后台 (/admin) ↗</a>
@@ -362,6 +393,7 @@ const isDev = import.meta.env.DEV;
 
   if (fab && drawer) {
     const isDev = drawer.dataset.dev === '1';
+    const hideFab = drawer.dataset.hideFab === '1';
     const initialJson = drawer.dataset.initial || '{}';
 
     const DEFAULT_STATE: DesignRecord & { playlist: StudioTrack[] } = {
@@ -455,12 +487,19 @@ const isDev = import.meta.env.DEV;
     const presetsWrap = document.getElementById('ds-presets');
     const styleTag = document.getElementById('design-vars');
 
-    // Key panel controls
+    // Key panel & lock gate controls
     const keyToggle = document.getElementById('ds-key-toggle');
     const keyBox = document.getElementById('ds-key-box');
     const tokenInput = document.getElementById('ds-gh-token') as HTMLInputElement | null;
     const keySaveBtn = document.getElementById('ds-gh-save') as HTMLButtonElement | null;
     const keyClearBtn = document.getElementById('ds-gh-clear') as HTMLButtonElement | null;
+    const lockView = document.getElementById('ds-lock-view');
+    const lockTokenInput = document.getElementById('ds-lock-token') as HTMLInputElement | null;
+    const lockErrorBox = document.getElementById('ds-lock-error');
+    const lockSubmitBtn = document.getElementById('ds-lock-submit') as HTMLButtonElement | null;
+    const dsTabsEl = drawer.querySelector('.ds-tabs') as HTMLElement | null;
+    const dsBodyEl = drawer.querySelector('.ds-body') as HTMLElement | null;
+    const dsFooterEl = drawer.querySelector('.ds-footer') as HTMLElement | null;
 
     const getSavedToken = () => {
       try {
@@ -469,6 +508,8 @@ const isDev = import.meta.env.DEV;
         return '';
       }
     };
+
+    const isUnlocked = () => isDev || Boolean(getSavedToken());
 
     const syncKeyUI = () => {
       const hasToken = Boolean(getSavedToken());
@@ -479,30 +520,93 @@ const isDev = import.meta.env.DEV;
       if (keyClearBtn) keyClearBtn.hidden = !hasToken;
     };
 
+    const syncLockState = () => {
+      const unlocked = isUnlocked();
+      if (lockView) lockView.hidden = unlocked;
+      if (dsTabsEl) dsTabsEl.hidden = !unlocked;
+      if (dsBodyEl) dsBodyEl.hidden = !unlocked;
+      if (dsFooterEl) dsFooterEl.hidden = !unlocked;
+      if (keyToggle) keyToggle.hidden = !unlocked;
+      if (!unlocked && keyBox) keyBox.hidden = true;
+    };
+
     const openDrawer = (open: boolean) => {
       drawer.hidden = !open;
       fab.setAttribute('aria-expanded', String(open));
       if (open) {
+        syncLockState();
         fab.hidden = true;
+        if (!isUnlocked()) {
+          setTimeout(() => lockTokenInput?.focus(), 60);
+        }
       } else {
-        fab.hidden = !(isDev || Boolean(getSavedToken()) || new URLSearchParams(window.location.search).get('studio') === '1');
+        fab.hidden = hideFab || !(isDev || Boolean(getSavedToken()) || new URLSearchParams(window.location.search).get('studio') === '1');
       }
       document.body.classList.toggle('is-studio-open', open);
     };
 
-    // Initial visibility on live site: completely hidden for ordinary visitors!
+    // Initial visibility: FAB stays hidden on homepage (top-right icon is used instead) and for unauthenticated visitors on subpages
     const hasInitialToken = Boolean(getSavedToken());
     const forceStudio = new URLSearchParams(window.location.search).get('studio') === '1';
     syncKeyUI();
-    if (isDev || hasInitialToken || forceStudio) {
+    syncLockState();
+    if (!hideFab && (isDev || hasInitialToken || forceStudio)) {
       fab.hidden = false;
     }
     if (forceStudio) {
       openDrawer(true);
-      if (!hasInitialToken && keyBox) {
-        keyBox.hidden = false;
-      }
     }
+
+    // Global delegated click trigger for top-right [data-open-studio] icon
+    document.addEventListener('click', (e) => {
+      const trigger = (e.target as HTMLElement | null)?.closest('[data-open-studio]');
+      if (!trigger) return;
+      e.preventDefault();
+      openDrawer(true);
+    });
+
+    const handleLockSubmit = async () => {
+      const candidate = (lockTokenInput?.value || '').trim();
+      if (lockErrorBox) lockErrorBox.hidden = true;
+      if (!candidate) {
+        if (lockErrorBox) {
+          lockErrorBox.textContent = '请先粘贴 GitHub 专属密钥';
+          lockErrorBox.hidden = false;
+        }
+        return;
+      }
+      if (lockSubmitBtn) {
+        lockSubmitBtn.disabled = true;
+        lockSubmitBtn.textContent = '验证中…';
+      }
+      const res = await verifyToken(candidate);
+      if (lockSubmitBtn) {
+        lockSubmitBtn.disabled = false;
+        lockSubmitBtn.textContent = '验证并解锁';
+      }
+      if (!res.ok) {
+        if (lockErrorBox) {
+          lockErrorBox.textContent = res.error || '密钥验证失败';
+          lockErrorBox.hidden = false;
+        }
+        return;
+      }
+      try {
+        localStorage.setItem(TOKEN_STORAGE_KEY, candidate);
+      } catch {}
+      if (lockTokenInput) lockTokenInput.value = '';
+      syncKeyUI();
+      syncLockState();
+      window.showToast?.('验证成功，已解锁外观设计面板！');
+    };
+
+    lockSubmitBtn?.addEventListener('click', handleLockSubmit);
+    lockTokenInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleLockSubmit();
+      }
+    });
 
     keyToggle?.addEventListener('click', () => {
       if (!keyBox) return;
@@ -531,6 +635,7 @@ const isDev = import.meta.env.DEV;
       } catch {}
       if (tokenInput) tokenInput.value = '';
       syncKeyUI();
+      syncLockState();
       if (keyBox) keyBox.hidden = true;
       window.showToast?.('密钥验证成功，现在可直接保存并同步上线！');
     });
@@ -541,9 +646,9 @@ const isDev = import.meta.env.DEV;
         localStorage.removeItem(TOKEN_STORAGE_KEY);
       } catch {}
       syncKeyUI();
+      syncLockState();
       window.showToast?.('已退出密钥登录');
-      if (!isDev) {
-        openDrawer(false);
+      if (!isDev && !hideFab) {
         fab.hidden = true;
       }
     });

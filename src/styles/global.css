@@ -2002,6 +2002,63 @@ button { cursor: pointer; }
   text-decoration: underline;
 }
 
+.ds-lock-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+  padding: 28px 22px;
+  text-align: center;
+}
+
+.ds-lock-badge {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 2px;
+  border-radius: 18px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ds-lock-view h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  color: var(--ink);
+}
+
+.ds-lock-view p {
+  margin: 0 0 4px;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+.ds-lock-view .ds-input {
+  height: 42px;
+  font-size: 15px;
+  text-align: center;
+}
+
+.ds-lock-error {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(194, 75, 75, 0.1);
+  border: 1px solid rgba(194, 75, 75, 0.28);
+  color: #b63d3d;
+  font-size: 0.78rem;
+}
+
+.ds-lock-submit {
+  height: 42px;
+  font-size: 0.9rem;
+}
+
 .ds-title {
   display: flex;
   align-items: center;
