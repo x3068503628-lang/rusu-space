@@ -1,0 +1,1503 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="在线管理" description="Rusu 网站在线管理后台" noIndex={true}>
+  <div class="page-shell admin-shell">
+    <!-- ========== LOGIN VIEW ========== -->
+    <section id="admin-login-view" class="bento-card admin-login-card reveal">
+      <div class="admin-login-head">
+        <span class="eyebrow">Rusu Studio</span>
+        <h1>手机 / 网页在线管理</h1>
+        <p class="admin-muted">
+          输入你的 GitHub 专属密钥后，就能直接在手机上传照片、写文章、管歌单、换头像和改配色。密钥仅保存在当前浏览器里，不会上传到任何第三方。
+        </p>
+      </div>
+
+      <div class="admin-field">
+        <label for="gh-token-input">GitHub 专属密钥（Token）</label>
+        <div class="admin-token-row">
+          <input
+            type="password"
+            id="gh-token-input"
+            class="admin-input"
+            placeholder="github_pat_... 或 ghp_..."
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+          />
+          <button type="button" id="btn-toggle-token" class="admin-icon-btn" aria-label="显示或隐藏密钥">显示</button>
+        </div>
+      </div>
+
+      <div id="admin-login-error" class="admin-error-box" hidden></div>
+
+      <button type="button" id="btn-admin-login" class="btn btn-primary admin-full-btn">
+        验证并登录
+      </button>
+
+      <details class="admin-guide">
+        <summary>怎么获取 GitHub 专属密钥？（只需设置一次）</summary>
+        <ol>
+          <li>
+            点击打开
+            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">
+              GitHub 创建密钥页面 ↗
+            </a>
+            （用你的账号登录）。
+          </li>
+          <li><strong>Token name</strong> 随便填（如 <code>rusu-phone</code>），<strong>Expiration</strong> 选 <code>No expiration</code> 或 <code>1 year</code>。</li>
+          <li><strong>Repository access</strong> 选 <code>Only select repositories</code> → 勾选 <code>rusu-space</code>。</li>
+          <li>点开 <strong>Repository permissions</strong> → 找到 <strong>Contents</strong>，改成 <code>Read and write</code>。</li>
+          <li>滑到底部点绿色 <strong>Generate token</strong>，复制生成的那一串密钥，粘贴到上面点登录即可！</li>
+        </ol>
+      </details>
+    </section>
+
+    <!-- ========== LOGGED-IN DASHBOARD ========== -->
+    <section id="admin-app-view" class="admin-app" hidden>
+      <header class="bento-card admin-topbar">
+        <div class="admin-topbar-info">
+          <span class="admin-status-dot" aria-hidden="true"></span>
+          <strong>Rusu 在线管理</strong>
+          <span id="admin-user-label" class="admin-muted"></span>
+        </div>
+        <div class="admin-topbar-actions">
+          <button type="button" id="btn-admin-refresh" class="admin-chip-btn">↻ 刷新</button>
+          <button type="button" id="btn-admin-logout" class="admin-chip-btn">退出</button>
+        </div>
+      </header>
+
+      <div id="admin-deploy-banner" class="bento-card admin-deploy-banner" hidden>
+        <span id="admin-deploy-text">已提交到 GitHub！约 45~60 秒后线上网站自动更新。</span>
+        <a id="admin-deploy-link" href="https://rusu.work" target="_blank" rel="noopener noreferrer">打开 rusu.work ↗</a>
+      </div>
+
+      <div id="admin-loading-bar" class="bento-card admin-loading-bar" hidden>正在从 GitHub 读取最新内容…</div>
+
+      <nav class="admin-tabs" role="tablist" aria-label="管理分类">
+        <button type="button" class="admin-tab is-active" data-admin-tab="photos" role="tab" aria-selected="true">📸 照片集</button>
+        <button type="button" class="admin-tab" data-admin-tab="blog" role="tab" aria-selected="false">✍️ 文章</button>
+        <button type="button" class="admin-tab" data-admin-tab="music" role="tab" aria-selected="false">🎵 歌单</button>
+        <button type="button" class="admin-tab" data-admin-tab="profile" role="tab" aria-selected="false">🎨 外观与社交</button>
+        <button type="button" class="admin-tab" data-admin-tab="more" role="tab" aria-selected="false">🧩 更多</button>
+      </nav>
+
+      <!-- TAB 1: PHOTOS -->
+      <section class="admin-panel" data-admin-panel="photos">
+        <div class="bento-card admin-card">
+          <div class="admin-card-head">
+            <h2>上传新照片</h2>
+            <span class="admin-muted">手机选图后自动压缩成轻量 WebP</span>
+          </div>
+          <label class="admin-upload-zone">
+            <span>+ 从相册选择照片（可一次多选）</span>
+            <input type="file" id="ad-photo-picker" accept="image/*" multiple hidden />
+          </label>
+          <div id="ad-photo-stage" class="admin-stage-list"></div>
+          <button type="button" id="btn-ad-upload-photos" class="btn btn-primary admin-full-btn" hidden>
+            上传并发布照片
+          </button>
+        </div>
+
+        <div class="bento-card admin-card">
+          <div class="admin-card-head">
+            <h2>已有照片（<span id="ad-photo-count">0</span> 张）</h2>
+            <button type="button" id="btn-ad-save-photos" class="btn btn-primary admin-sm-btn">保存修改</button>
+          </div>
+          <div id="ad-photo-list" class="admin-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: BLOG -->
+      <section class="admin-panel" data-admin-panel="blog" hidden>
+        <div class="bento-card admin-card">
+          <div class="admin-card-head">
+            <h2>文章列表（<span id="ad-blog-count">0</span> 篇）</h2>
+            <button type="button" id="btn-ad-new-post" class="btn btn-primary admin-sm-btn">+ 写新文章</button>
+          </div>
+          <div id="ad-blog-list" class="admin-list"></div>
+        </div>
+
+        <div class="bento-card admin-card" id="ad-blog-editor">
+          <div class="admin-card-head">
+            <h2 id="ad-blog-editor-title">写新文章</h2>
+            <button type="button" id="btn-ad-del-post" class="admin-danger-btn" hidden>删除文章</button>
+          </div>
+          <div class="admin-form-grid">
+            <div class="admin-field">
+              <label for="ad-post-title">标题 *</label>
+              <input id="ad-post-title" class="admin-input" placeholder="今天想记录点什么…" />
+            </div>
+            <div class="admin-field">
+              <label for="ad-post-slug">英文短链接（可留空自动生成）</label>
+              <input id="ad-post-slug" class="admin-input" placeholder="例如：sunny-day" />
+            </div>
+            <div class="admin-field">
+              <label for="ad-post-category">分类</label>
+              <input id="ad-post-category" class="admin-input" value="随笔" />
+            </div>
+            <div class="admin-field">
+              <label for="ad-post-date">日期</label>
+              <input id="ad-post-date" type="date" class="admin-input" />
+            </div>
+            <div class="admin-field admin-span-2">
+              <label for="ad-post-desc">摘要（可选）</label>
+              <input id="ad-post-desc" class="admin-input" placeholder="一句话概括这篇文章" />
+            </div>
+            <div class="admin-field admin-span-2">
+              <label for="ad-post-tags">标签（用逗号分隔）</label>
+              <input id="ad-post-tags" class="admin-input" placeholder="例如：日常, 心情, 旅行" />
+            </div>
+            <div class="admin-field admin-span-2">
+              <label>封面图（可选）</label>
+              <div class="admin-inline-row">
+                <label class="admin-chip-btn" style="cursor:pointer;">
+                  + 上传封面
+                  <input type="file" id="ad-post-cover-file" accept="image/*" hidden />
+                </label>
+                <input id="ad-post-cover-url" class="admin-input" placeholder="留空或上传自动填入" />
+              </div>
+            </div>
+            <div class="admin-field admin-span-2">
+              <div class="admin-label-row">
+                <label for="ad-post-body">正文（支持 Markdown）</label>
+                <label class="admin-chip-btn" style="cursor:pointer;">
+                  + 插入相册图片
+                  <input type="file" id="ad-post-img-file" accept="image/*" hidden />
+                </label>
+              </div>
+              <textarea id="ad-post-body" class="admin-textarea" rows="10" placeholder="写下你的想法…"></textarea>
+            </div>
+            <label class="admin-toggle-row admin-span-2">
+              <span>存为草稿（不公开显示）</span>
+              <input type="checkbox" id="ad-post-draft" />
+            </label>
+          </div>
+          <button type="button" id="btn-ad-publish-post" class="btn btn-primary admin-full-btn">
+            发布文章并上线
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 3: MUSIC PLAYLIST -->
+      <section class="admin-panel" data-admin-panel="music" hidden>
+        <div class="bento-card admin-card">
+          <div class="admin-card-head">
+            <h2>背景音乐歌单（<span id="ad-music-count">0</span> 首）</h2>
+            <span class="admin-muted">2 首以上访客可自由切歌</span>
+          </div>
+          <div class="admin-field">
+            <label for="ad-music-default-title">默认播放器名称（无歌单时显示）</label>
+            <input id="ad-music-default-title" class="admin-input" placeholder="Warm Piano" />
+          </div>
+          <label class="admin-upload-zone">
+            <span>+ 选择本地音乐（MP3 / M4A，每首 15MB 内，可多选）</span>
+            <input type="file" id="ad-music-picker" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac" multiple hidden />
+          </label>
+          <div id="ad-music-list" class="admin-list"></div>
+          <div class="admin-inline-row" style="margin-top:10px;">
+            <input type="url" id="ad-music-link" class="admin-input" placeholder="或粘贴 .mp3 / .m4a 音频直链" />
+            <button type="button" id="btn-ad-music-add-link" class="admin-chip-btn">添加</button>
+          </div>
+          <p class="admin-muted" style="margin-top:8px;font-size:0.78rem;">
+            提示：网易云 / QQ 音乐网页分享链接因防盗链无法直接播放，请上传本地 MP3/M4A 音频文件。
+          </p>
+          <button type="button" id="btn-ad-save-music" class="btn btn-primary admin-full-btn" style="margin-top:12px;">
+            保存歌单并上线
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 4: PROFILE / APPEARANCE / SOCIALS -->
+      <section class="admin-panel" data-admin-panel="profile" hidden>
+        <div class="bento-card admin-card">
+          <div class="admin-card-head">
+            <h2>基本资料与头像</h2>
+          </div>
+          <div class="admin-avatar-row">
+            <img id="ad-avatar-preview" src="/images/avatar.jpg" alt="头像预览" class="admin-avatar-img" />
+            <div style="flex:1;min-width:0;">
+              <label class="btn btn-secondary admin-sm-btn" style="cursor:pointer;">
+                更换头像（同步更新标签图标）
+                <input type="file" id="ad-avatar-picker" accept="image/*" hidden />
+              </label>
+              <p class="admin-muted" style="margin:6px 0 0;font-size:0.76rem;">保存后会自动生成头像 + 圆形网页图标 + 手机桌面图标。</p>
+            </div>
+          </div>
+          <div class="admin-form-grid">
+            <div class="admin-field">
+              <label for="ad-nickname">昵称</label>
+              <input id="ad-nickname" class="admin-input" maxlength="32" />
+            </div>
+            <div class="admin-field">
+              <label for="ad-sub">问候语副标题（可留空）</label>
+              <input id="ad-sub" class="admin-input" maxlength="80" />
+            </div>
+          </div>
+        </div>
+
+        <div class="bento-card admin-card">
+          <div class="admin-card-head">
+            <h2>一键主题与纹理</h2>
+          </div>
+          <div id="ad-presets" class="admin-preset-grid"></div>
+          <div class="admin-field" style="margin-top:14px;">
+            <label>背景纹理</label>
+            <div id="ad-pattern-row" class="admin-seg-row">
+              <button type="button" data-ad-pattern="dots">细点阵</button>
+              <button type="button" data-ad-pattern="grid">细网格</button>
+              <button type="button" data-ad-pattern="diagonal">斜纸纹</button>
+              <button type="button" data-ad-pattern="none">纯光晕</button>
+            </div>
+          </div>
+          <div class="admin-field" style="margin-top:14px;">
+            <label>首页模块显示</label>
+            <div id="ad-widgets-grid" class="admin-toggle-grid">
+              <label class="admin-toggle-row"><span>顶部照片墙</span><input type="checkbox" data-ad-w="art" /></label>
+              <label class="admin-toggle-row"><span>最新文章</span><input type="checkbox" data-ad-w="latestPost" /></label>
+              <label class="admin-toggle-row"><span>随机推荐</span><input type="checkbox" data-ad-w="randomShare" /></label>
+              <label class="admin-toggle-row"><span>社交图标栏</span><input type="checkbox" data-ad-w="social" /></label>
+              <label class="admin-toggle-row"><span>数字时钟</span><input type="checkbox" data-ad-w="clock" /></label>
+              <label class="admin-toggle-row"><span>本月日历</span><input type="checkbox" data-ad-w="calendar" /></label>
+              <label class="admin-toggle-row"><span>音乐播放器</span><input type="checkbox" data-ad-w="music" /></label>
+              <label class="admin-toggle-row"><span>点赞爱心</span><input type="checkbox" data-ad-w="like" /></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="bento-card admin-card">
+          <div class="admin-card-head">
+            <h2>社交媒体（填哪个显示哪个）</h2>
+          </div>
+          <div class="admin-form-grid">
+            <div class="admin-field"><label for="ad-soc-github">GitHub</label><input id="ad-soc-github" class="admin-input" placeholder="https://github.com/..." /></div>
+            <div class="admin-field"><label for="ad-soc-bilibili">B站</label><input id="ad-soc-bilibili" class="admin-input" placeholder="https://space.bilibili.com/..." /></div>
+            <div class="admin-field"><label for="ad-soc-xiaohongshu">小红书</label><input id="ad-soc-xiaohongshu" class="admin-input" placeholder="https://www.xiaohongshu.com/..." /></div>
+            <div class="admin-field"><label for="ad-soc-douyin">抖音</label><input id="ad-soc-douyin" class="admin-input" placeholder="https://www.douyin.com/..." /></div>
+            <div class="admin-field"><label for="ad-soc-weibo">微博</label><input id="ad-soc-weibo" class="admin-input" placeholder="https://weibo.com/..." /></div>
+            <div class="admin-field"><label for="ad-soc-email">邮箱（点击复制）</label><input id="ad-soc-email" class="admin-input" placeholder="you@example.com" /></div>
+            <div class="admin-field admin-span-2"><label for="ad-soc-wechat">微信号（点击复制）</label><input id="ad-soc-wechat" class="admin-input" placeholder="你的微信号" /></div>
+          </div>
+          <button type="button" id="btn-ad-save-profile" class="btn btn-primary admin-full-btn" style="margin-top:14px;">
+            保存外观与社交并上线
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 5: MORE (ABOUT / SHARE / BLOGGERS / PROJECTS) -->
+      <section class="admin-panel" data-admin-panel="more" hidden>
+        <!-- About -->
+        <div class="bento-card admin-card">
+          <div class="admin-card-head">
+            <h2>关于我</h2>
+            <button type="button" id="btn-ad-save-about" class="btn btn-primary admin-sm-btn">保存关于我</button>
+          </div>
+          <div class="admin-form-grid">
+            <div class="admin-field"><label for="ad-about-title">标题</label><input id="ad-about-title" class="admin-input" /></div>
+            <div class="admin-field"><label for="ad-about-location">所在地</label><input id="ad-about-location" class="admin-input" /></div>
+            <div class="admin-field"><label for="ad-about-email">联系邮箱</label><input id="ad-about-email" class="admin-input" /></div>
+            <div class="admin-field"><label for="ad-about-bio">一句话签名</label><input id="ad-about-bio" class="admin-input" /></div>
+            <div class="admin-field admin-span-2"><label for="ad-about-md">详细介绍（Markdown）</label><textarea id="ad-about-md" class="admin-textarea" rows="5"></textarea></div>
+          </div>
+        </div>
+
+        <!-- Share -->
+        <div class="bento-card admin-card">
+          <div class="admin-card-head">
+            <h2>推荐分享</h2>
+            <div style="display:flex;gap:6px;">
+              <button type="button" id="btn-ad-add-share" class="admin-chip-btn">+ 添加</button>
+              <button type="button" id="btn-ad-save-share" class="btn btn-primary admin-sm-btn">保存</button>
+            </div>
+          </div>
+          <div id="ad-share-list" class="admin-list"></div>
+        </div>
+
+        <!-- Bloggers -->
+        <div class="bento-card admin-card">
+          <div class="admin-card-head">
+            <h2>阅读友链</h2>
+            <div style="display:flex;gap:6px;">
+              <button type="button" id="btn-ad-add-blogger" class="admin-chip-btn">+ 添加</button>
+              <button type="button" id="btn-ad-save-bloggers" class="btn btn-primary admin-sm-btn">保存</button>
+            </div>
+          </div>
+          <div id="ad-blogger-list" class="admin-list"></div>
+        </div>
+
+        <!-- Projects -->
+        <div class="bento-card admin-card">
+          <div class="admin-card-head">
+            <h2>我的作品（<span id="ad-proj-count">0</span> 个）</h2>
+            <button type="button" id="btn-ad-new-proj" class="admin-chip-btn">+ 新作品</button>
+          </div>
+          <div id="ad-proj-list" class="admin-list"></div>
+          <div id="ad-proj-editor" style="margin-top:14px;border-top:1px dashed var(--border-subtle);padding-top:14px;">
+            <div class="admin-card-head" style="margin-bottom:8px;">
+              <strong id="ad-proj-editor-title">编辑新作品</strong>
+              <button type="button" id="btn-ad-del-proj" class="admin-danger-btn" hidden>删除作品</button>
+            </div>
+            <div class="admin-form-grid">
+              <div class="admin-field"><label for="ad-proj-title">作品名称 *</label><input id="ad-proj-title" class="admin-input" /></div>
+              <div class="admin-field"><label for="ad-proj-year">年份</label><input id="ad-proj-year" class="admin-input" value="2026" /></div>
+              <div class="admin-field"><label for="ad-proj-cat">分类</label><input id="ad-proj-cat" class="admin-input" value="个人项目" /></div>
+              <div class="admin-field"><label for="ad-proj-role">角色</label><input id="ad-proj-role" class="admin-input" value="独立创作" /></div>
+              <div class="admin-field admin-span-2"><label for="ad-proj-summary">简介</label><input id="ad-proj-summary" class="admin-input" /></div>
+              <div class="admin-field admin-span-2"><label for="ad-proj-stack">技术/标签（逗号分隔）</label><input id="ad-proj-stack" class="admin-input" /></div>
+              <div class="admin-field"><label for="ad-proj-link">在线链接</label><input id="ad-proj-link" class="admin-input" /></div>
+              <div class="admin-field"><label for="ad-proj-repo">仓库链接</label><input id="ad-proj-repo" class="admin-input" /></div>
+              <div class="admin-field admin-span-2">
+                <label>封面图</label>
+                <div class="admin-inline-row">
+                  <label class="admin-chip-btn" style="cursor:pointer;">
+                    + 上传封面
+                    <input type="file" id="ad-proj-cover-file" accept="image/*" hidden />
+                  </label>
+                  <input id="ad-proj-cover-url" class="admin-input" placeholder="/images/project-1.svg" />
+                </div>
+              </div>
+              <div class="admin-field admin-span-2"><label for="ad-proj-body">详细介绍（Markdown）</label><textarea id="ad-proj-body" class="admin-textarea" rows="4"></textarea></div>
+            </div>
+            <button type="button" id="btn-ad-publish-proj" class="btn btn-primary admin-full-btn" style="margin-top:12px;">
+              发布作品并上线
+            </button>
+          </div>
+        </div>
+      </section>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import {
+    TOKEN_STORAGE_KEY,
+    verifyToken,
+    readJson,
+    readFileText,
+    listMarkdownFiles,
+    commitFiles,
+    utf8ToBase64,
+    blobToBase64,
+    compressImageToWebp,
+    makeAvatarAssets,
+    sanitizeSlug,
+    parseFrontmatter,
+    buildBlogMarkdown,
+    buildProjectMarkdown,
+    isBlockedMusicPage,
+    type CommitUpsert,
+    type PhotoRecord,
+    type DesignRecord,
+    type AboutRecord,
+    type ShareRecord,
+    type BloggerRecord,
+    type TrackRecord,
+  } from '../scripts/github-cms';
+
+  declare global {
+    interface Window {
+      showToast?: (msg: string) => void;
+    }
+  }
+
+  const PRESETS = [
+    { id: 'sea-salt', label: '海盐薄雾', bgColor: '#edf1f5', accentColor: '#4c6e91', orbColors: ['#a9c5e0', '#b5d4d0', '#cfd7e8', '#9cb8d4'], orbIntensity: 0.6, bgPattern: 'grid' },
+    { id: 'warm-paper', label: '暖纸暮蓝', bgColor: '#f3eee5', accentColor: '#b85d3b', orbColors: ['#f2c68a', '#92b898', '#94aece', '#e4a286'], orbIntensity: 0.56, bgPattern: 'dots' },
+    { id: 'cream-afternoon', label: '午后奶油', bgColor: '#f9f3e8', accentColor: '#c27b48', orbColors: ['#f6d59c', '#e9c39b', '#f2dfc4', '#e8b594'], orbIntensity: 0.6, bgPattern: 'dots' },
+    { id: 'matcha-forest', label: '森系抹茶', bgColor: '#eef2eb', accentColor: '#567452', orbColors: ['#b6d1ad', '#88b393', '#d4dfc4', '#a8c3a0'], orbIntensity: 0.58, bgPattern: 'grid' },
+    { id: 'sunset-rose', label: '晚霞玫瑰', bgColor: '#f6eef0', accentColor: '#b25b68', orbColors: ['#f0c1b4', '#e2a6b6', '#f2d3b8', '#d9a4bd'], orbIntensity: 0.56, bgPattern: 'diagonal' },
+    { id: 'minimal-white', label: '极简留白', bgColor: '#f5f5f3', accentColor: '#3a3530', orbColors: ['#e2dfd8', '#d7dde3', '#e8e4dc', '#dde2dd'], orbIntensity: 0.4, bgPattern: 'none' },
+  ];
+
+  const todayStr = () => new Date().toISOString().slice(0, 10);
+  const esc = (s: unknown) =>
+    String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null;
+  const toast = (m: string) => window.showToast?.(m);
+
+  let token = '';
+  let photos: PhotoRecord[] = [];
+  let stagedPhotos: { file: File; preview: string; title: string; category: string; date: string; caption: string; featured: boolean }[] = [];
+  let deletedPhotoPaths: string[] = [];
+
+  interface PostSummary { slug: string; title: string; date: string; category: string; draft: boolean; }
+  let blogPosts: PostSummary[] = [];
+  let editingPostSlug = '';
+  let pendingPostUpserts: CommitUpsert[] = [];
+
+  let design: DesignRecord = {
+    preset: 'sea-salt',
+    nickname: 'Rusu',
+    greetingSub: '',
+    musicTitle: 'Warm Piano',
+    musicUrl: '',
+    playlist: [],
+    avatar: '/images/avatar.jpg',
+    coverArt: '/images/desk-collage.svg',
+    accentColor: '#4c6e91',
+    bgColor: '#edf1f5',
+    orbColors: ['#a9c5e0', '#b5d4d0', '#cfd7e8', '#9cb8d4'],
+    orbIntensity: 0.6,
+    bgPattern: 'grid',
+    patternOpacity: 0.14,
+    cardRadius: 28,
+    cardOpacity: 0.66,
+    cardBlur: 24,
+    fontStyle: 'serif',
+    widgets: { art: true, latestPost: true, randomShare: true, clock: true, calendar: true, music: true, like: true, social: true },
+    socials: { github: '', bilibili: '', xiaohongshu: '', douyin: '', weibo: '', email: '', wechat: '' },
+  };
+  let playlist: (TrackRecord & { file?: File })[] = [];
+  let pendingAvatarAssets: { avatarJpg: string; faviconPng: string; touchPng: string } | null = null;
+
+  let about: AboutRecord = { title: 'Rusu', bio: '', location: '', email: '', markdown: '' };
+  let shares: ShareRecord[] = [];
+  let bloggers: BloggerRecord[] = [];
+  interface ProjSummary { slug: string; title: string; year: string; category: string; }
+  let projects: ProjSummary[] = [];
+  let editingProjSlug = '';
+  let pendingProjUpserts: CommitUpsert[] = [];
+
+  function showDeployBanner(msg: string) {
+    const banner = $('admin-deploy-banner');
+    const txt = $('admin-deploy-text');
+    if (txt) txt.textContent = msg;
+    if (banner) banner.hidden = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function setBusy(btn: HTMLButtonElement | null, busy: boolean, label?: string) {
+    if (!btn) return;
+    if (!btn.dataset.origText) btn.dataset.origText = btn.textContent || '';
+    btn.disabled = busy;
+    btn.textContent = busy ? (label || '处理中…') : btn.dataset.origText;
+  }
+
+  // ---------- Render helpers ----------
+  function renderPhotoStage() {
+    const wrap = $('ad-photo-stage');
+    const btn = $('btn-ad-upload-photos');
+    if (!wrap) return;
+    if (stagedPhotos.length === 0) {
+      wrap.innerHTML = '';
+      if (btn) btn.hidden = true;
+      return;
+    }
+    if (btn) {
+      btn.hidden = false;
+      btn.textContent = `上传并发布这 ${stagedPhotos.length} 张照片`;
+      btn.dataset.origText = btn.textContent;
+    }
+    wrap.innerHTML = stagedPhotos
+      .map(
+        (p, i) => `
+      <div class="admin-stage-item">
+        <img src="${esc(p.preview)}" alt="" class="admin-thumb" />
+        <div class="admin-stage-fields">
+          <input class="admin-input" data-st-title="${i}" value="${esc(p.title)}" placeholder="照片标题" />
+          <div class="admin-inline-row">
+            <input class="admin-input" data-st-cat="${i}" value="${esc(p.category)}" placeholder="分类" />
+            <button type="button" class="admin-danger-btn" data-st-del="${i}">移除</button>
+          </div>
+        </div>
+      </div>`
+      )
+      .join('');
+  }
+
+  function renderPhotoList() {
+    const countEl = $('ad-photo-count');
+    const list = $('ad-photo-list');
+    if (countEl) countEl.textContent = String(photos.length);
+    if (!list) return;
+    if (photos.length === 0) {
+      list.innerHTML = '<div class="admin-empty">暂无照片，从上方相册挑几张上传吧</div>';
+      return;
+    }
+    list.innerHTML = photos
+      .map(
+        (p, i) => `
+      <div class="admin-item-card">
+        <img src="${esc(p.thumbUrl || p.url)}" alt="${esc(p.title)}" class="admin-thumb" loading="lazy" />
+        <div class="admin-item-body">
+          <input class="admin-input" data-ph-title="${i}" value="${esc(p.title)}" placeholder="标题" />
+          <div class="admin-inline-row">
+            <input class="admin-input" data-ph-cat="${i}" value="${esc(p.category)}" placeholder="分类" />
+            <label class="admin-mini-check"><input type="checkbox" data-ph-feat="${i}" ${p.featured !== false ? 'checked' : ''} /> 首页</label>
+            <button type="button" class="admin-danger-btn" data-ph-del="${i}">删</button>
+          </div>
+        </div>
+      </div>`
+      )
+      .join('');
+  }
+
+  function renderBlogList() {
+    const c = $('ad-blog-count');
+    const list = $('ad-blog-list');
+    if (c) c.textContent = String(blogPosts.length);
+    if (!list) return;
+    if (blogPosts.length === 0) {
+      list.innerHTML = '<div class="admin-empty">还没有文章，在下方写第一篇吧</div>';
+      return;
+    }
+    list.innerHTML = blogPosts
+      .map(
+        (p) => `
+      <div class="admin-row-card">
+        <div style="min-width:0;flex:1;">
+          <div class="admin-row-title">${esc(p.title)} ${p.draft ? '<span class="tag">草稿</span>' : ''}</div>
+          <div class="admin-muted" style="font-size:0.75rem;">${esc(p.date)} · ${esc(p.category)}</div>
+        </div>
+        <button type="button" class="admin-chip-btn" data-blog-edit="${esc(p.slug)}">编辑</button>
+      </div>`
+      )
+      .join('');
+  }
+
+  function renderMusicList() {
+    const c = $('ad-music-count');
+    const list = $('ad-music-list');
+    if (c) c.textContent = String(playlist.length);
+    if (!list) return;
+    if (playlist.length === 0) {
+      list.innerHTML = '<div class="admin-empty">当前使用内置轻音乐，上传多首歌后访客即可自由切歌</div>';
+      return;
+    }
+    list.innerHTML = playlist
+      .map(
+        (t, i) => `
+      <div class="admin-row-card">
+        <input class="admin-input" style="flex:1;min-width:0;" data-mu-title="${i}" value="${esc(t.title)}" />
+        ${t.file ? '<span class="tag">待上传</span>' : ''}
+        <button type="button" class="admin-chip-btn" data-mu-up="${i}" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <button type="button" class="admin-chip-btn" data-mu-down="${i}" ${i === playlist.length - 1 ? 'disabled' : ''}>↓</button>
+        <button type="button" class="admin-danger-btn" data-mu-del="${i}">×</button>
+      </div>`
+      )
+      .join('');
+  }
+
+  function renderProfileControls() {
+    const av = $<HTMLImageElement>('ad-avatar-preview');
+    if (av && !pendingAvatarAssets) av.src = design.avatar || '/images/avatar.jpg';
+    const setV = (id: string, v: string) => {
+      const el = $<HTMLInputElement>(id);
+      if (el) el.value = v || '';
+    };
+    setV('ad-nickname', design.nickname);
+    setV('ad-sub', design.greetingSub);
+    setV('ad-music-default-title', design.musicTitle || 'Warm Piano');
+    const soc = design.socials || {};
+    ['github', 'bilibili', 'xiaohongshu', 'douyin', 'weibo', 'email', 'wechat'].forEach((k) => {
+      setV(`ad-soc-${k}`, soc[k] || '');
+    });
+
+    const presetWrap = $('ad-presets');
+    if (presetWrap) {
+      presetWrap.innerHTML = PRESETS.map(
+        (p) => `
+        <button type="button" class="admin-preset-btn ${design.preset === p.id ? 'is-active' : ''}" data-ad-preset="${p.id}">
+          <span class="ds-swatch">
+            <span style="background:${p.bgColor}"></span>
+            <span style="background:${p.orbColors[0]}"></span>
+            <span style="background:${p.accentColor}"></span>
+          </span>
+          <span>${p.label}</span>
+        </button>`
+      ).join('');
+    }
+    document.querySelectorAll('[data-ad-pattern]').forEach((b) => {
+      b.classList.toggle('is-active', b.getAttribute('data-ad-pattern') === design.bgPattern);
+    });
+    document.querySelectorAll<HTMLInputElement>('[data-ad-w]').forEach((cb) => {
+      const k = cb.getAttribute('data-ad-w') || '';
+      cb.checked = design.widgets?.[k] !== false;
+    });
+  }
+
+  function renderAbout() {
+    const setV = (id: string, v: string) => {
+      const el = $<HTMLInputElement | HTMLTextAreaElement>(id);
+      if (el) el.value = v || '';
+    };
+    setV('ad-about-title', about.title);
+    setV('ad-about-location', about.location);
+    setV('ad-about-email', about.email);
+    setV('ad-about-bio', about.bio);
+    setV('ad-about-md', about.markdown);
+  }
+
+  function renderShares() {
+    const list = $('ad-share-list');
+    if (!list) return;
+    if (shares.length === 0) {
+      list.innerHTML = '<div class="admin-empty">暂无推荐，点右上角「+ 添加」</div>';
+      return;
+    }
+    list.innerHTML = shares
+      .map(
+        (s, i) => `
+      <div class="admin-item-card" style="flex-direction:column;align-items:stretch;">
+        <div class="admin-inline-row">
+          <input class="admin-input" data-sh-title="${i}" value="${esc(s.title)}" placeholder="名称" />
+          <input class="admin-input" data-sh-cat="${i}" value="${esc(s.category)}" placeholder="分类" style="max-width:110px;" />
+          <button type="button" class="admin-danger-btn" data-sh-del="${i}">删</button>
+        </div>
+        <input class="admin-input" data-sh-url="${i}" value="${esc(s.url)}" placeholder="链接 https://..." />
+        <input class="admin-input" data-sh-desc="${i}" value="${esc(s.description)}" placeholder="一句话推荐理由" />
+      </div>`
+      )
+      .join('');
+  }
+
+  function renderBloggers() {
+    const list = $('ad-blogger-list');
+    if (!list) return;
+    if (bloggers.length === 0) {
+      list.innerHTML = '<div class="admin-empty">暂无友链，点右上角「+ 添加」</div>';
+      return;
+    }
+    list.innerHTML = bloggers
+      .map(
+        (b, i) => `
+      <div class="admin-item-card" style="flex-direction:column;align-items:stretch;">
+        <div class="admin-inline-row">
+          <input class="admin-input" data-bl-name="${i}" value="${esc(b.name)}" placeholder="博主昵称" />
+          <input class="admin-input" data-bl-cat="${i}" value="${esc(b.category)}" placeholder="分类" style="max-width:110px;" />
+          <button type="button" class="admin-danger-btn" data-bl-del="${i}">删</button>
+        </div>
+        <input class="admin-input" data-bl-url="${i}" value="${esc(b.url)}" placeholder="主页链接 https://..." />
+        <input class="admin-input" data-bl-bio="${i}" value="${esc(b.bio)}" placeholder="简介" />
+      </div>`
+      )
+      .join('');
+  }
+
+  function renderProjList() {
+    const c = $('ad-proj-count');
+    const list = $('ad-proj-list');
+    if (c) c.textContent = String(projects.length);
+    if (!list) return;
+    if (projects.length === 0) {
+      list.innerHTML = '<div class="admin-empty">暂无作品，在下方添加第一个吧</div>';
+      return;
+    }
+    list.innerHTML = projects
+      .map(
+        (p) => `
+      <div class="admin-row-card">
+        <div style="min-width:0;flex:1;">
+          <div class="admin-row-title">${esc(p.title)}</div>
+          <div class="admin-muted" style="font-size:0.75rem;">${esc(p.year)} · ${esc(p.category)}</div>
+        </div>
+        <button type="button" class="admin-chip-btn" data-proj-edit="${esc(p.slug)}">编辑</button>
+      </div>`
+      )
+      .join('');
+  }
+
+  // ---------- Load all data from GitHub ----------
+  async function loadAllData() {
+    const loading = $('admin-loading-bar');
+    if (loading) loading.hidden = false;
+    try {
+      const [pData, dData, aData, sData, bData, postFiles, projFiles] = await Promise.all([
+        readJson<PhotoRecord[]>(token, 'src/data/photos.json', []),
+        readJson<Partial<DesignRecord>>(token, 'src/data/design.json', {}),
+        readJson<Partial<AboutRecord>>(token, 'src/data/about.json', {}),
+        readJson<ShareRecord[]>(token, 'src/data/share.json', []),
+        readJson<BloggerRecord[]>(token, 'src/data/bloggers.json', []),
+        listMarkdownFiles(token, 'src/content/blog'),
+        listMarkdownFiles(token, 'src/content/projects'),
+      ]);
+
+      photos = Array.isArray(pData) ? pData : [];
+      deletedPhotoPaths = [];
+      design = {
+        ...design,
+        ...dData,
+        widgets: { ...design.widgets, ...(dData.widgets || {}) },
+        socials: { ...design.socials, ...(dData.socials || {}) },
+      };
+      playlist = Array.isArray(dData.playlist) ? dData.playlist.map((t) => ({ ...t })) : [];
+      about = { title: 'Rusu', bio: '', location: '', email: '', markdown: '', ...aData };
+      shares = Array.isArray(sData) ? sData : [];
+      bloggers = Array.isArray(bData) ? bData : [];
+
+      blogPosts = (
+        await Promise.all(
+          postFiles.map(async (name) => {
+            const raw = await readFileText(token, `src/content/blog/${name}`);
+            if (!raw) return null;
+            const { data } = parseFrontmatter(raw);
+            return {
+              slug: name.replace(/\.md$/, ''),
+              title: String(data.title || name),
+              date: String(data.pubDate || '').slice(0, 10),
+              category: String(data.category || '随笔'),
+              draft: Boolean(data.draft),
+            };
+          })
+        )
+      )
+        .filter((x): x is PostSummary => Boolean(x))
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      projects = (
+        await Promise.all(
+          projFiles.map(async (name) => {
+            const raw = await readFileText(token, `src/content/projects/${name}`);
+            if (!raw) return null;
+            const { data } = parseFrontmatter(raw);
+            return {
+              slug: name.replace(/\.md$/, ''),
+              title: String(data.title || name),
+              year: String(data.year || ''),
+              category: String(data.category || ''),
+            };
+          })
+        )
+      ).filter((x): x is ProjSummary => Boolean(x));
+
+      renderPhotoList();
+      renderBlogList();
+      renderMusicList();
+      renderProfileControls();
+      renderAbout();
+      renderShares();
+      renderBloggers();
+      renderProjList();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '读取数据失败');
+    } finally {
+      if (loading) loading.hidden = true;
+    }
+  }
+
+  function enterApp(loginName: string) {
+    const loginView = $('admin-login-view');
+    const appView = $('admin-app-view');
+    const userLabel = $('admin-user-label');
+    if (loginView) loginView.hidden = true;
+    if (appView) appView.hidden = false;
+    if (userLabel) userLabel.textContent = `@${loginName}`;
+    const dIn = $<HTMLInputElement>('ad-post-date');
+    if (dIn && !dIn.value) dIn.value = todayStr();
+    loadAllData();
+  }
+
+  // ---------- Login / Logout ----------
+  $('btn-toggle-token')?.addEventListener('click', () => {
+    const inp = $<HTMLInputElement>('gh-token-input');
+    const btn = $('btn-toggle-token');
+    if (!inp || !btn) return;
+    const isPwd = inp.type === 'password';
+    inp.type = isPwd ? 'text' : 'password';
+    btn.textContent = isPwd ? '隐藏' : '显示';
+  });
+
+  $('btn-admin-login')?.addEventListener('click', async () => {
+    const inp = $<HTMLInputElement>('gh-token-input');
+    const errBox = $('admin-login-error');
+    const btn = $<HTMLButtonElement>('btn-admin-login');
+    const candidate = (inp?.value || '').trim();
+    if (errBox) errBox.hidden = true;
+    setBusy(btn, true, '验证中…');
+    const res = await verifyToken(candidate);
+    setBusy(btn, false);
+    if (!res.ok) {
+      if (errBox) {
+        errBox.textContent = res.error || '验证失败';
+        errBox.hidden = false;
+      }
+      return;
+    }
+    token = candidate;
+    try { localStorage.setItem(TOKEN_STORAGE_KEY, token); } catch {}
+    toast('登录成功！');
+    enterApp(res.login || 'x3068503628-lang');
+  });
+
+  $('btn-admin-logout')?.addEventListener('click', () => {
+    if (!window.confirm('退出后此浏览器将清除保存的密钥，确定退出吗？')) return;
+    token = '';
+    try { localStorage.removeItem(TOKEN_STORAGE_KEY); } catch {}
+    const loginView = $('admin-login-view');
+    const appView = $('admin-app-view');
+    if (appView) appView.hidden = true;
+    if (loginView) loginView.hidden = false;
+    const inp = $<HTMLInputElement>('gh-token-input');
+    if (inp) inp.value = '';
+    toast('已退出登录');
+  });
+
+  $('btn-admin-refresh')?.addEventListener('click', () => {
+    loadAllData();
+    toast('已刷新最新数据');
+  });
+
+  // Tabs
+  document.querySelectorAll('[data-admin-tab]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.getAttribute('data-admin-tab');
+      document.querySelectorAll('[data-admin-tab]').forEach((t) => {
+        const active = t === tab;
+        t.classList.toggle('is-active', active);
+        t.setAttribute('aria-selected', String(active));
+      });
+      document.querySelectorAll<HTMLElement>('[data-admin-panel]').forEach((p) => {
+        p.hidden = p.getAttribute('data-admin-panel') !== target;
+      });
+    });
+  });
+
+  // ---------- Photos Handlers ----------
+  $<HTMLInputElement>('ad-photo-picker')?.addEventListener('change', (e) => {
+    const files = Array.from((e.target as HTMLInputElement).files || []);
+    files.forEach((f) => {
+      stagedPhotos.push({
+        file: f,
+        preview: URL.createObjectURL(f),
+        title: f.name.replace(/\.[^.]+$/, '').slice(0, 40),
+        category: '日常',
+        date: todayStr(),
+        caption: '',
+        featured: true,
+      });
+    });
+    (e.target as HTMLInputElement).value = '';
+    renderPhotoStage();
+  });
+
+  $('ad-photo-stage')?.addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    if (el.hasAttribute('data-st-title')) stagedPhotos[Number(el.getAttribute('data-st-title'))].title = el.value;
+    if (el.hasAttribute('data-st-cat')) stagedPhotos[Number(el.getAttribute('data-st-cat'))].category = el.value;
+  });
+  $('ad-photo-stage')?.addEventListener('click', (e) => {
+    const del = (e.target as HTMLElement).closest('[data-st-del]');
+    if (!del) return;
+    const idx = Number(del.getAttribute('data-st-del'));
+    URL.revokeObjectURL(stagedPhotos[idx].preview);
+    stagedPhotos.splice(idx, 1);
+    renderPhotoStage();
+  });
+
+  $('btn-ad-upload-photos')?.addEventListener('click', async () => {
+    if (stagedPhotos.length === 0) return;
+    const btn = $<HTMLButtonElement>('btn-ad-upload-photos');
+    setBusy(btn, true, '正在压缩并上传…');
+    try {
+      const upserts: CommitUpsert[] = [];
+      const newRecords: PhotoRecord[] = [];
+      const ts = Date.now();
+      for (let i = 0; i < stagedPhotos.length; i++) {
+        const sp = stagedPhotos[i];
+        const stem = `photo-${ts}-${i}`;
+        const full = await compressImageToWebp(sp.file, 1600, 0.82);
+        const thumb = await compressImageToWebp(sp.file, 640, 0.78);
+        const fullPath = `public/images/uploads/${stem}.${full.ext}`;
+        const thumbPath = `public/images/uploads/${stem}-thumb.${thumb.ext}`;
+        upserts.push({ path: fullPath, base64: full.base64 });
+        upserts.push({ path: thumbPath, base64: thumb.base64 });
+        newRecords.push({
+          id: stem,
+          url: `/images/uploads/${stem}.${full.ext}`,
+          thumbUrl: `/images/uploads/${stem}-thumb.${thumb.ext}`,
+          title: sp.title.trim(),
+          caption: sp.caption.trim(),
+          date: sp.date || todayStr(),
+          location: '',
+          category: sp.category.trim() || '日常',
+          featured: sp.featured,
+        });
+      }
+      const nextPhotos = [...newRecords, ...photos];
+      upserts.push({ path: 'src/data/photos.json', base64: utf8ToBase64(`${JSON.stringify(nextPhotos, null, 2)}\n`) });
+      await commitFiles(token, `Add ${newRecords.length} photo(s) from mobile admin`, upserts);
+      stagedPhotos.forEach((p) => URL.revokeObjectURL(p.preview));
+      stagedPhotos = [];
+      photos = nextPhotos;
+      renderPhotoStage();
+      renderPhotoList();
+      showDeployBanner(`✅ 已上传 ${newRecords.length} 张照片到 GitHub！约 45~60 秒后线上自动更新。`);
+      toast('照片已提交上线！');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '上传失败');
+    } finally {
+      setBusy(btn, false);
+    }
+  });
+
+  $('ad-photo-list')?.addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    if (el.hasAttribute('data-ph-title')) photos[Number(el.getAttribute('data-ph-title'))].title = el.value;
+    if (el.hasAttribute('data-ph-cat')) photos[Number(el.getAttribute('data-ph-cat'))].category = el.value;
+  });
+  $('ad-photo-list')?.addEventListener('change', (e) => {
+    const el = e.target as HTMLInputElement;
+    if (el.hasAttribute('data-ph-feat')) photos[Number(el.getAttribute('data-ph-feat'))].featured = el.checked;
+  });
+  $('ad-photo-list')?.addEventListener('click', (e) => {
+    const del = (e.target as HTMLElement).closest('[data-ph-del]');
+    if (!del) return;
+    const idx = Number(del.getAttribute('data-ph-del'));
+    const p = photos[idx];
+    if (!window.confirm(`确定删除照片「${p.title || '未命名'}」吗？（点保存修改后生效）`)) return;
+    if (p.url.startsWith('/images/uploads/')) deletedPhotoPaths.push(`public${p.url}`);
+    if (p.thumbUrl && p.thumbUrl.startsWith('/images/uploads/')) deletedPhotoPaths.push(`public${p.thumbUrl}`);
+    photos.splice(idx, 1);
+    renderPhotoList();
+  });
+
+  $('btn-ad-save-photos')?.addEventListener('click', async () => {
+    const btn = $<HTMLButtonElement>('btn-ad-save-photos');
+    setBusy(btn, true, '保存中…');
+    try {
+      await commitFiles(
+        token,
+        'Update photos gallery from mobile admin',
+        [{ path: 'src/data/photos.json', base64: utf8ToBase64(`${JSON.stringify(photos, null, 2)}\n`) }],
+        deletedPhotoPaths
+      );
+      deletedPhotoPaths = [];
+      showDeployBanner('✅ 照片集修改已提交！约 45~60 秒后线上自动更新。');
+      toast('已保存并提交上线');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '保存失败');
+    } finally {
+      setBusy(btn, false);
+    }
+  });
+
+  // ---------- Blog Handlers ----------
+  function resetBlogEditor() {
+    editingPostSlug = '';
+    pendingPostUpserts = [];
+    ($('ad-blog-editor-title')!).textContent = '写新文章';
+    const delBtn = $('btn-ad-del-post');
+    if (delBtn) delBtn.hidden = true;
+    ($<HTMLInputElement>('ad-post-title')!).value = '';
+    ($<HTMLInputElement>('ad-post-slug')!).value = '';
+    ($<HTMLInputElement>('ad-post-category')!).value = '随笔';
+    ($<HTMLInputElement>('ad-post-date')!).value = todayStr();
+    ($<HTMLInputElement>('ad-post-desc')!).value = '';
+    ($<HTMLInputElement>('ad-post-tags')!).value = '';
+    ($<HTMLInputElement>('ad-post-cover-url')!).value = '';
+    ($<HTMLTextAreaElement>('ad-post-body')!).value = '';
+    ($<HTMLInputElement>('ad-post-draft')!).checked = false;
+  }
+
+  $('btn-ad-new-post')?.addEventListener('click', () => {
+    resetBlogEditor();
+    $('ad-blog-editor')?.scrollIntoView({ behavior: 'smooth' });
+  });
+
+  $('ad-blog-list')?.addEventListener('click', async (e) => {
+    const eb = (e.target as HTMLElement).closest('[data-blog-edit]');
+    if (!eb) return;
+    const slug = eb.getAttribute('data-blog-edit') || '';
+    try {
+      const raw = await readFileText(token, `src/content/blog/${slug}.md`);
+      if (!raw) return toast('未找到这篇文章');
+      const { data, body } = parseFrontmatter(raw);
+      editingPostSlug = slug;
+      pendingPostUpserts = [];
+      ($('ad-blog-editor-title')!).textContent = `编辑文章：${String(data.title || slug)}`;
+      const delBtn = $('btn-ad-del-post');
+      if (delBtn) delBtn.hidden = false;
+      ($<HTMLInputElement>('ad-post-title')!).value = String(data.title || '');
+      ($<HTMLInputElement>('ad-post-slug')!).value = slug;
+      ($<HTMLInputElement>('ad-post-category')!).value = String(data.category || '随笔');
+      ($<HTMLInputElement>('ad-post-date')!).value = String(data.pubDate || todayStr()).slice(0, 10);
+      ($<HTMLInputElement>('ad-post-desc')!).value = String(data.description || '');
+      ($<HTMLInputElement>('ad-post-tags')!).value = Array.isArray(data.tags) ? data.tags.join(', ') : '';
+      ($<HTMLInputElement>('ad-post-cover-url')!).value = String(data.cover || '');
+      ($<HTMLTextAreaElement>('ad-post-body')!).value = body;
+      ($<HTMLInputElement>('ad-post-draft')!).checked = Boolean(data.draft);
+      $('ad-blog-editor')?.scrollIntoView({ behavior: 'smooth' });
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '读取文章失败');
+    }
+  });
+
+  $<HTMLInputElement>('ad-post-cover-file')?.addEventListener('change', async (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    try {
+      const img = await compressImageToWebp(f, 1400, 0.82);
+      const name = `cover-${Date.now()}.${img.ext}`;
+      pendingPostUpserts.push({ path: `public/images/uploads/${name}`, base64: img.base64 });
+      ($<HTMLInputElement>('ad-post-cover-url')!).value = `/images/uploads/${name}`;
+      toast(`封面已压缩（${img.kb} KB），发布时一起上传`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '图片处理失败');
+    } finally {
+      (e.target as HTMLInputElement).value = '';
+    }
+  });
+
+  $<HTMLInputElement>('ad-post-img-file')?.addEventListener('change', async (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    try {
+      const img = await compressImageToWebp(f, 1400, 0.82);
+      const name = `post-${Date.now()}.${img.ext}`;
+      pendingPostUpserts.push({ path: `public/images/uploads/${name}`, base64: img.base64 });
+      const ta = $<HTMLTextAreaElement>('ad-post-body')!;
+      ta.value = `${ta.value}${ta.value.endsWith('\n') || !ta.value ? '' : '\n'}\n![图片](/images/uploads/${name})\n`;
+      toast(`图片已插入（${img.kb} KB），发布时一起上传`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '图片处理失败');
+    } finally {
+      (e.target as HTMLInputElement).value = '';
+    }
+  });
+
+  $('btn-ad-publish-post')?.addEventListener('click', async () => {
+    const title = ($<HTMLInputElement>('ad-post-title')!.value || '').trim();
+    if (!title) return toast('请填写文章标题');
+    const slug = sanitizeSlug($<HTMLInputElement>('ad-post-slug')!.value || editingPostSlug, 'post');
+    const md = buildBlogMarkdown({
+      slug,
+      title,
+      description: $<HTMLInputElement>('ad-post-desc')!.value,
+      pubDate: $<HTMLInputElement>('ad-post-date')!.value || todayStr(),
+      category: $<HTMLInputElement>('ad-post-category')!.value || '随笔',
+      tags: ($<HTMLInputElement>('ad-post-tags')!.value || '').split(/[,，]/).map((s) => s.trim()).filter(Boolean),
+      cover: $<HTMLInputElement>('ad-post-cover-url')!.value,
+      draft: $<HTMLInputElement>('ad-post-draft')!.checked,
+      body: $<HTMLTextAreaElement>('ad-post-body')!.value,
+    });
+    const btn = $<HTMLButtonElement>('btn-ad-publish-post');
+    setBusy(btn, true, '发布中…');
+    try {
+      const upserts: CommitUpsert[] = [...pendingPostUpserts, { path: `src/content/blog/${slug}.md`, base64: utf8ToBase64(md) }];
+      const deletes = editingPostSlug && editingPostSlug !== slug ? [`src/content/blog/${editingPostSlug}.md`] : [];
+      await commitFiles(token, `${editingPostSlug ? 'Update' : 'Publish'} post: ${title}`, upserts, deletes);
+      pendingPostUpserts = [];
+      showDeployBanner(`✅ 文章「${title}」已提交！约 45~60 秒后线上自动更新。`);
+      toast('文章发布成功！');
+      resetBlogEditor();
+      await loadAllData();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '发布失败');
+    } finally {
+      setBusy(btn, false);
+    }
+  });
+
+  $('btn-ad-del-post')?.addEventListener('click', async () => {
+    if (!editingPostSlug) return;
+    if (!window.confirm('确定永久删除这篇文章吗？')) return;
+    const btn = $<HTMLButtonElement>('btn-ad-del-post');
+    setBusy(btn, true, '删除中…');
+    try {
+      await commitFiles(token, `Delete post: ${editingPostSlug}`, [], [`src/content/blog/${editingPostSlug}.md`]);
+      showDeployBanner('✅ 文章已删除！约 45~60 秒后线上自动更新。');
+      toast('已删除文章');
+      resetBlogEditor();
+      await loadAllData();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '删除失败');
+    } finally {
+      setBusy(btn, false);
+    }
+  });
+
+  // ---------- Music Handlers ----------
+  $<HTMLInputElement>('ad-music-picker')?.addEventListener('change', (e) => {
+    const files = Array.from((e.target as HTMLInputElement).files || []);
+    let skipped = 0;
+    files.forEach((f, i) => {
+      if (f.size > 15 * 1024 * 1024) {
+        skipped += 1;
+        return;
+      }
+      if (playlist.length >= 30) return;
+      const ext = (f.name.split('.').pop() || 'mp3').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp3';
+      const id = `track-${Date.now()}-${i}`;
+      playlist.push({
+        id,
+        title: f.name.replace(/\.[^.]+$/, '').slice(0, 48),
+        url: `/audio/bgm-${Date.now()}-${i}.${ext}`,
+        file: f,
+      });
+    });
+    (e.target as HTMLInputElement).value = '';
+    renderMusicList();
+    if (skipped > 0) toast(`已跳过 ${skipped} 首超过 15MB 的文件`);
+  });
+
+  $('btn-ad-music-add-link')?.addEventListener('click', () => {
+    const inp = $<HTMLInputElement>('ad-music-link');
+    const raw = (inp?.value || '').trim();
+    if (!raw) return toast('请先粘贴音频直链');
+    if (isBlockedMusicPage(raw)) return toast('网易云/QQ音乐网页链接无法直接播放，请上传本地 MP3/M4A');
+    if (!/^https?:\/\//i.test(raw) && !raw.startsWith('/')) return toast('请输入以 https:// 或 / 开头的直链');
+    playlist.push({ id: `track-${Date.now()}`, title: `歌曲 ${playlist.length + 1}`, url: raw });
+    if (inp) inp.value = '';
+    renderMusicList();
+  });
+
+  $('ad-music-list')?.addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    if (el.hasAttribute('data-mu-title')) playlist[Number(el.getAttribute('data-mu-title'))].title = el.value;
+  });
+  $('ad-music-list')?.addEventListener('click', (e) => {
+    const up = (e.target as HTMLElement).closest('[data-mu-up]');
+    if (up) {
+      const i = Number(up.getAttribute('data-mu-up'));
+      if (i > 0) { [playlist[i - 1], playlist[i]] = [playlist[i], playlist[i - 1]]; renderMusicList(); }
+      return;
+    }
+    const down = (e.target as HTMLElement).closest('[data-mu-down]');
+    if (down) {
+      const i = Number(down.getAttribute('data-mu-down'));
+      if (i < playlist.length - 1) { [playlist[i], playlist[i + 1]] = [playlist[i + 1], playlist[i]]; renderMusicList(); }
+      return;
+    }
+    const del = (e.target as HTMLElement).closest('[data-mu-del]');
+    if (del) {
+      playlist.splice(Number(del.getAttribute('data-mu-del')), 1);
+      renderMusicList();
+    }
+  });
+
+  $('btn-ad-save-music')?.addEventListener('click', async () => {
+    const btn = $<HTMLButtonElement>('btn-ad-save-music');
+    setBusy(btn, true, '上传并保存中…');
+    try {
+      const upserts: CommitUpsert[] = [];
+      const cleanList: TrackRecord[] = [];
+      for (const t of playlist) {
+        if (t.file) {
+          const b64 = await blobToBase64(t.file);
+          upserts.push({ path: `public${t.url}`, base64: b64 });
+        }
+        cleanList.push({ id: t.id, title: t.title.trim() || '歌曲', url: t.url });
+      }
+      design.musicTitle = ($<HTMLInputElement>('ad-music-default-title')?.value || '').trim() || 'Warm Piano';
+      design.playlist = cleanList;
+      design.musicUrl = cleanList[0]?.url || '';
+      upserts.push({ path: 'src/data/design.json', base64: utf8ToBase64(`${JSON.stringify(design, null, 2)}\n`) });
+      await commitFiles(token, 'Update music playlist from mobile admin', upserts);
+      playlist = cleanList.map((t) => ({ ...t }));
+      renderMusicList();
+      showDeployBanner(`✅ 歌单已更新（共 ${cleanList.length} 首）！约 45~60 秒后线上自动更新。`);
+      toast('歌单已保存上线！');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '保存歌单失败');
+    } finally {
+      setBusy(btn, false);
+    }
+  });
+
+  // ---------- Profile / Theme / Socials ----------
+  $<HTMLInputElement>('ad-avatar-picker')?.addEventListener('change', async (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    try {
+      pendingAvatarAssets = await makeAvatarAssets(f);
+      const av = $<HTMLImageElement>('ad-avatar-preview');
+      if (av) av.src = `data:image/jpeg;base64,${pendingAvatarAssets.avatarJpg}`;
+      toast('头像已裁切预览，点下方「保存外观与社交」生效');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '头像处理失败');
+    } finally {
+      (e.target as HTMLInputElement).value = '';
+    }
+  });
+
+  $('ad-presets')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest('[data-ad-preset]');
+    if (!btn) return;
+    const p = PRESETS.find((x) => x.id === btn.getAttribute('data-ad-preset'));
+    if (!p) return;
+    design.preset = p.id;
+    design.bgColor = p.bgColor;
+    design.accentColor = p.accentColor;
+    design.orbColors = [...p.orbColors];
+    design.orbIntensity = p.orbIntensity;
+    design.bgPattern = p.bgPattern;
+    renderProfileControls();
+  });
+
+  $('ad-pattern-row')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest('[data-ad-pattern]');
+    if (!btn) return;
+    design.bgPattern = btn.getAttribute('data-ad-pattern') || 'grid';
+    renderProfileControls();
+  });
+
+  $('btn-ad-save-profile')?.addEventListener('click', async () => {
+    const btn = $<HTMLButtonElement>('btn-ad-save-profile');
+    setBusy(btn, true, '保存中…');
+    try {
+      design.nickname = ($<HTMLInputElement>('ad-nickname')?.value || '').trim() || 'Rusu';
+      design.greetingSub = ($<HTMLInputElement>('ad-sub')?.value || '').trim();
+      const widgets: Record<string, boolean> = {};
+      document.querySelectorAll<HTMLInputElement>('[data-ad-w]').forEach((cb) => {
+        const k = cb.getAttribute('data-ad-w');
+        if (k) widgets[k] = cb.checked;
+      });
+      design.widgets = { ...design.widgets, ...widgets };
+      design.socials = {
+        github: ($<HTMLInputElement>('ad-soc-github')?.value || '').trim(),
+        bilibili: ($<HTMLInputElement>('ad-soc-bilibili')?.value || '').trim(),
+        xiaohongshu: ($<HTMLInputElement>('ad-soc-xiaohongshu')?.value || '').trim(),
+        douyin: ($<HTMLInputElement>('ad-soc-douyin')?.value || '').trim(),
+        weibo: ($<HTMLInputElement>('ad-soc-weibo')?.value || '').trim(),
+        email: ($<HTMLInputElement>('ad-soc-email')?.value || '').trim(),
+        wechat: ($<HTMLInputElement>('ad-soc-wechat')?.value || '').trim(),
+      };
+      const upserts: CommitUpsert[] = [];
+      if (pendingAvatarAssets) {
+        design.avatar = '/images/avatar.jpg';
+        upserts.push({ path: 'public/images/avatar.jpg', base64: pendingAvatarAssets.avatarJpg });
+        upserts.push({ path: 'public/favicon.png', base64: pendingAvatarAssets.faviconPng });
+        upserts.push({ path: 'public/apple-touch-icon.png', base64: pendingAvatarAssets.touchPng });
+      }
+      upserts.push({ path: 'src/data/design.json', base64: utf8ToBase64(`${JSON.stringify(design, null, 2)}\n`) });
+      await commitFiles(token, 'Update profile, theme and socials from mobile admin', upserts);
+      pendingAvatarAssets = null;
+      showDeployBanner('✅ 外观与社交资料已提交！约 45~60 秒后线上自动更新。');
+      toast('已保存并提交上线！');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '保存失败');
+    } finally {
+      setBusy(btn, false);
+    }
+  });
+
+  // ---------- More: About / Share / Bloggers / Projects ----------
+  $('btn-ad-save-about')?.addEventListener('click', async () => {
+    const btn = $<HTMLButtonElement>('btn-ad-save-about');
+    setBusy(btn, true, '保存中…');
+    try {
+      about = {
+        title: ($<HTMLInputElement>('ad-about-title')?.value || '').trim() || 'Rusu',
+        location: ($<HTMLInputElement>('ad-about-location')?.value || '').trim(),
+        email: ($<HTMLInputElement>('ad-about-email')?.value || '').trim(),
+        bio: ($<HTMLInputElement>('ad-about-bio')?.value || '').trim(),
+        markdown: ($<HTMLTextAreaElement>('ad-about-md')?.value || '').trim(),
+      };
+      await commitFiles(token, 'Update about page from mobile admin', [
+        { path: 'src/data/about.json', base64: utf8ToBase64(`${JSON.stringify(about, null, 2)}\n`) },
+      ]);
+      showDeployBanner('✅ 关于我已提交！约 45~60 秒后线上自动更新。');
+      toast('关于我已保存！');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '保存失败');
+    } finally {
+      setBusy(btn, false);
+    }
+  });
+
+  $('btn-ad-add-share')?.addEventListener('click', () => {
+    shares.unshift({ id: `share-${Date.now()}`, title: '', category: '效率工具', url: '', description: '', iconText: '★', accentTone: 'terracotta', note: '', views: 0, marks: 0 });
+    renderShares();
+  });
+  $('ad-share-list')?.addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    if (el.hasAttribute('data-sh-title')) shares[Number(el.getAttribute('data-sh-title'))].title = el.value;
+    if (el.hasAttribute('data-sh-cat')) shares[Number(el.getAttribute('data-sh-cat'))].category = el.value;
+    if (el.hasAttribute('data-sh-url')) shares[Number(el.getAttribute('data-sh-url'))].url = el.value;
+    if (el.hasAttribute('data-sh-desc')) shares[Number(el.getAttribute('data-sh-desc'))].description = el.value;
+  });
+  $('ad-share-list')?.addEventListener('click', (e) => {
+    const d = (e.target as HTMLElement).closest('[data-sh-del]');
+    if (!d) return;
+    shares.splice(Number(d.getAttribute('data-sh-del')), 1);
+    renderShares();
+  });
+  $('btn-ad-save-share')?.addEventListener('click', async () => {
+    const btn = $<HTMLButtonElement>('btn-ad-save-share');
+    setBusy(btn, true, '保存中…');
+    try {
+      const clean = shares.filter((s) => s.title.trim()).map((s) => ({ ...s, iconText: s.title.trim().slice(0, 1) || '★', url: s.url.trim() || '#' }));
+      await commitFiles(token, 'Update share recommendations from mobile admin', [
+        { path: 'src/data/share.json', base64: utf8ToBase64(`${JSON.stringify(clean, null, 2)}\n`) },
+      ]);
+      shares = clean;
+      renderShares();
+      showDeployBanner('✅ 推荐分享已提交！约 45~60 秒后线上自动更新。');
+      toast('推荐分享已保存！');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '保存失败');
+    } finally {
+      setBusy(btn, false);
+    }
+  });
+
+  $('btn-ad-add-blogger')?.addEventListener('click', () => {
+    bloggers.push({ name: '', handle: '', url: '', category: '阅读与生活', stars: 5, bio: '', monogram: '友', tone: 'sage' });
+    renderBloggers();
+  });
+  $('ad-blogger-list')?.addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    if (el.hasAttribute('data-bl-name')) bloggers[Number(el.getAttribute('data-bl-name'))].name = el.value;
+    if (el.hasAttribute('data-bl-cat')) bloggers[Number(el.getAttribute('data-bl-cat'))].category = el.value;
+    if (el.hasAttribute('data-bl-url')) bloggers[Number(el.getAttribute('data-bl-url'))].url = el.value;
+    if (el.hasAttribute('data-bl-bio')) bloggers[Number(el.getAttribute('data-bl-bio'))].bio = el.value;
+  });
+  $('ad-blogger-list')?.addEventListener('click', (e) => {
+    const d = (e.target as HTMLElement).closest('[data-bl-del]');
+    if (!d) return;
+    bloggers.splice(Number(d.getAttribute('data-bl-del')), 1);
+    renderBloggers();
+  });
+  $('btn-ad-save-bloggers')?.addEventListener('click', async () => {
+    const btn = $<HTMLButtonElement>('btn-ad-save-bloggers');
+    setBusy(btn, true, '保存中…');
+    try {
+      const clean = bloggers.filter((b) => b.name.trim()).map((b) => ({ ...b, monogram: b.name.trim().slice(0, 1) || '友', url: b.url.trim() || '#' }));
+      await commitFiles(token, 'Update bloggers links from mobile admin', [
+        { path: 'src/data/bloggers.json', base64: utf8ToBase64(`${JSON.stringify(clean, null, 2)}\n`) },
+      ]);
+      bloggers = clean;
+      renderBloggers();
+      showDeployBanner('✅ 阅读友链已提交！约 45~60 秒后线上自动更新。');
+      toast('阅读友链已保存！');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '保存失败');
+    } finally {
+      setBusy(btn, false);
+    }
+  });
+
+  // Projects
+  function resetProjEditor() {
+    editingProjSlug = '';
+    pendingProjUpserts = [];
+    ($('ad-proj-editor-title')!).textContent = '编辑新作品';
+    const d = $('btn-ad-del-proj');
+    if (d) d.hidden = true;
+    ($<HTMLInputElement>('ad-proj-title')!).value = '';
+    ($<HTMLInputElement>('ad-proj-year')!).value = String(new Date().getFullYear());
+    ($<HTMLInputElement>('ad-proj-cat')!).value = '个人项目';
+    ($<HTMLInputElement>('ad-proj-role')!).value = '独立创作';
+    ($<HTMLInputElement>('ad-proj-summary')!).value = '';
+    ($<HTMLInputElement>('ad-proj-stack')!).value = '';
+    ($<HTMLInputElement>('ad-proj-link')!).value = '';
+    ($<HTMLInputElement>('ad-proj-repo')!).value = '';
+    ($<HTMLInputElement>('ad-proj-cover-url')!).value = '';
+    ($<HTMLTextAreaElement>('ad-proj-body')!).value = '';
+  }
+
+  $('btn-ad-new-proj')?.addEventListener('click', resetProjEditor);
+  $('ad-proj-list')?.addEventListener('click', async (e) => {
+    const eb = (e.target as HTMLElement).closest('[data-proj-edit]');
+    if (!eb) return;
+    const slug = eb.getAttribute('data-proj-edit') || '';
+    try {
+      const raw = await readFileText(token, `src/content/projects/${slug}.md`);
+      if (!raw) return toast('未找到该作品');
+      const { data, body } = parseFrontmatter(raw);
+      editingProjSlug = slug;
+      pendingProjUpserts = [];
+      ($('ad-proj-editor-title')!).textContent = `编辑作品：${String(data.title || slug)}`;
+      const d = $('btn-ad-del-proj');
+      if (d) d.hidden = false;
+      ($<HTMLInputElement>('ad-proj-title')!).value = String(data.title || '');
+      ($<HTMLInputElement>('ad-proj-year')!).value = String(data.year || '');
+      ($<HTMLInputElement>('ad-proj-cat')!).value = String(data.category || '个人项目');
+      ($<HTMLInputElement>('ad-proj-role')!).value = String(data.role || '独立创作');
+      ($<HTMLInputElement>('ad-proj-summary')!).value = String(data.summary || '');
+      ($<HTMLInputElement>('ad-proj-stack')!).value = Array.isArray(data.stack) ? data.stack.join(', ') : '';
+      ($<HTMLInputElement>('ad-proj-link')!).value = String(data.link || '');
+      ($<HTMLInputElement>('ad-proj-repo')!).value = String(data.repo || '');
+      ($<HTMLInputElement>('ad-proj-cover-url')!).value = String(data.cover || '');
+      ($<HTMLTextAreaElement>('ad-proj-body')!).value = body;
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '读取作品失败');
+    }
+  });
+
+  $<HTMLInputElement>('ad-proj-cover-file')?.addEventListener('change', async (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    try {
+      const img = await compressImageToWebp(f, 1400, 0.82);
+      const name = `proj-${Date.now()}.${img.ext}`;
+      pendingProjUpserts.push({ path: `public/images/uploads/${name}`, base64: img.base64 });
+      ($<HTMLInputElement>('ad-proj-cover-url')!).value = `/images/uploads/${name}`;
+      toast(`封面已压缩（${img.kb} KB），发布时一起上传`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '图片处理失败');
+    } finally {
+      (e.target as HTMLInputElement).value = '';
+    }
+  });
+
+  $('btn-ad-publish-proj')?.addEventListener('click', async () => {
+    const title = ($<HTMLInputElement>('ad-proj-title')!.value || '').trim();
+    if (!title) return toast('请填写作品名称');
+    const slug = sanitizeSlug(editingProjSlug || title, 'project');
+    const md = buildProjectMarkdown({
+      slug,
+      title,
+      summary: $<HTMLInputElement>('ad-proj-summary')!.value,
+      year: $<HTMLInputElement>('ad-proj-year')!.value,
+      category: $<HTMLInputElement>('ad-proj-cat')!.value,
+      role: $<HTMLInputElement>('ad-proj-role')!.value,
+      stack: ($<HTMLInputElement>('ad-proj-stack')!.value || '').split(/[,，]/).map((s) => s.trim()).filter(Boolean),
+      cover: $<HTMLInputElement>('ad-proj-cover-url')!.value || '/images/project-1.svg',
+      link: $<HTMLInputElement>('ad-proj-link')!.value,
+      repo: $<HTMLInputElement>('ad-proj-repo')!.value,
+      order: 10,
+      draft: false,
+      body: $<HTMLTextAreaElement>('ad-proj-body')!.value,
+    });
+    const btn = $<HTMLButtonElement>('btn-ad-publish-proj');
+    setBusy(btn, true, '发布中…');
+    try {
+      const upserts = [...pendingProjUpserts, { path: `src/content/projects/${slug}.md`, base64: utf8ToBase64(md) }];
+      await commitFiles(token, `${editingProjSlug ? 'Update' : 'Add'} project: ${title}`, upserts);
+      pendingProjUpserts = [];
+      showDeployBanner(`✅ 作品「${title}」已提交！约 45~60 秒后线上自动更新。`);
+      toast('作品已发布！');
+      resetProjEditor();
+      await loadAllData();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '发布作品失败');
+    } finally {
+      setBusy(btn, false);
+    }
+  });
+
+  $('btn-ad-del-proj')?.addEventListener('click', async () => {
+    if (!editingProjSlug) return;
+    if (!window.confirm('确定删除这个作品吗？')) return;
+    try {
+      await commitFiles(token, `Delete project: ${editingProjSlug}`, [], [`src/content/projects/${editingProjSlug}.md`]);
+      showDeployBanner('✅ 作品已删除！约 45~60 秒后线上自动更新。');
+      toast('作品已删除');
+      resetProjEditor();
+      await loadAllData();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '删除失败');
+    }
+  });
+
+  // ---------- Auto-login if token exists ----------
+  (async () => {
+    try {
+      const saved = localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+      if (!saved) return;
+      const res = await verifyToken(saved);
+      if (res.ok) {
+        token = saved;
+        enterApp(res.login || 'x3068503628-lang');
+      } else {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+      }
+    } catch {}
+  })();
+</script>

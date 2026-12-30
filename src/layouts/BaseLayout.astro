@@ -10,9 +10,10 @@ interface Props {
   title?: string;
   description?: string;
   isHome?: boolean;
+  noIndex?: boolean;
 }
 
-const { title, description = SITE.description, isHome = false } = Astro.props;
+const { title, description = SITE.description, isHome = false, noIndex = false } = Astro.props;
 const displayName = design.nickname || SITE.title;
 const pageTitle = title ? `${title} · ${displayName}` : displayName;
 const year = new Date().getFullYear();
@@ -46,6 +47,7 @@ const designVarsCss = `
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
+    {noIndex && <meta name="robots" content="noindex, nofollow" />}
     <link rel="icon" type="image/png" href={withBase('/favicon.png')} />
     <link rel="apple-touch-icon" href={withBase('/apple-touch-icon.png')} />
     <link
@@ -93,6 +95,8 @@ const designVarsCss = `
           <span>© {year} <span data-bind-nickname>{displayName}</span></span>
           <span aria-hidden="true">·</span>
           <a href={withBase('/rss.xml')}>RSS</a>
+          <span aria-hidden="true">·</span>
+          <a href={withBase('/admin')}>管理</a>
           <span aria-hidden="true">·</span>
           <a href={withBase('/')}>回到首页</a>
         </footer>
