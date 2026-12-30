@@ -182,6 +182,7 @@ export function localCmsPlugin() {
       const projectsDir = path.join(rootDir, 'src', 'content', 'projects');
       const publicImagesDir = path.join(rootDir, 'public', 'images');
       const uploadsDir = path.join(publicImagesDir, 'uploads');
+      const audioDir = path.join(rootDir, 'public', 'audio');
 
       // 1. Save design.json (including socials)
       server.middlewares.use('/__api/save-design', async (req, res) => {
@@ -225,6 +226,7 @@ export function localCmsPlugin() {
             nickname: typeof payload.nickname === 'string' ? payload.nickname.trim().slice(0, 32) || 'Rusu' : 'Rusu',
             greetingSub: typeof payload.greetingSub === 'string' ? payload.greetingSub.trim().slice(0, 80) : '',
             musicTitle: typeof payload.musicTitle === 'string' ? payload.musicTitle.trim().slice(0, 40) || 'Warm Piano' : 'Warm Piano',
+            musicUrl: sanitizeUrl(payload.musicUrl),
             avatar: avatarPath,
             coverArt: coverPath,
             accentColor: cleanHex(payload.accentColor, '#b85d3b'),
@@ -275,6 +277,74 @@ export function localCmsPlugin() {
         const url = await saveDataImage(payload.dataUrl, `${prefix}-${Date.now()}`, uploadsDir, '/images/uploads');
         if (!url) return sendJson(res, 400, { ok: false, error: '不支持的图片格式或文件过大' });
         sendJson(res, 200, { ok: true, url });
+      });
+
+      // 2b. Upload audio file to public/audio/ (raw binary up to 18MB)
+      server.middlewares.use('/__api/upload-audio', (req, res) => {
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'Method not allowed' });
+        const MAX_AUDIO_BYTES = 18 * 1024 * 1024;
+        const ALLOWED_AUDIO_EXT = new Set(['mp3', 'm4a', 'wav', 'ogg', 'aac', 'flac', 'webm']);
+        const MIME_TO_EXT = {
+          'audio/mpeg': 'mp3',
+          'audio/mp3': 'mp3',
+          'audio/mp4': 'm4a',
+          'audio/x-m4a': 'm4a',
+          'audio/m4a': 'm4a',
+          'audio/wav': 'wav',
+          'audio/x-wav': 'wav',
+          'audio/wave': 'wav',
+          'audio/ogg': 'ogg',
+          'audio/aac': 'aac',
+          'audio/flac': 'flac',
+          'audio/x-flac': 'flac',
+          'audio/webm': 'webm',
+        };
+
+        const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+        const rawName = String(reqUrl.searchParams.get('name') || '').trim();
+        let ext = path.extname(rawName).replace(/^\./, '').toLowerCase();
+        if (!ALLOWED_AUDIO_EXT.has(ext)) {
+          const contentType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+          ext = MIME_TO_EXT[contentType] || '';
+        }
+        if (!ALLOWED_AUDIO_EXT.has(ext)) {
+          return sendJson(res, 400, { ok: false, error: '不支持的音频格式（支持 mp3 / m4a / wav / ogg / aac / flac / webm）' });
+        }
+
+        const chunks = [];
+        let total = 0;
+        let aborted = false;
+
+        req.on('data', (chunk) => {
+          total += chunk.length;
+          if (total > MAX_AUDIO_BYTES) {
+            aborted = true;
+            sendJson(res, 413, { ok: false, error: '音频文件过大（最大 18MB）' });
+            req.destroy();
+            return;
+          }
+          chunks.push(chunk);
+        });
+
+        req.on('end', () => {
+          if (aborted) return;
+          try {
+            const buf = Buffer.concat(chunks);
+            if (buf.length === 0) {
+              return sendJson(res, 400, { ok: false, error: '音频文件为空' });
+            }
+            fs.mkdirSync(audioDir, { recursive: true });
+            const fileName = `bgm-${Date.now()}.${ext}`;
+            fs.writeFileSync(path.join(audioDir, fileName), buf);
+            sendJson(res, 200, { ok: true, url: `/audio/${fileName}` });
+          } catch (err) {
+            sendJson(res, 500, { ok: false, error: err instanceof Error ? err.message : '音频保存失败' });
+          }
+        });
+
+        req.on('error', () => {
+          if (!aborted) sendJson(res, 500, { ok: false, error: '读取音频失败' });
+        });
       });
 
       // 3. Read single blog post for /write?edit=<slug>

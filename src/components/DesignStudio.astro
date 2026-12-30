@@ -4,6 +4,7 @@ interface DesignConfig {
   nickname: string;
   greetingSub: string;
   musicTitle: string;
+  musicUrl?: string;
   avatar: string;
   coverArt: string;
   accentColor: string;
@@ -204,6 +205,22 @@ const initialJson = JSON.stringify(design);
       </label>
 
       <div class="ds-field">
+        <span>背景音乐</span>
+        <label class="ds-upload-btn">
+          <span>上传本地音乐（MP3 / M4A，18MB 内）…</span>
+          <input type="file" id="ds-music-file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac" hidden />
+        </label>
+      </div>
+
+      <div class="ds-field">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span>音乐地址（上传后自动填入，或填直链）</span>
+          <button type="button" id="ds-music-clear" class="ds-link-btn" hidden>恢复默认轻音乐</button>
+        </div>
+        <input type="text" id="ds-music-url" class="ds-input" placeholder="留空则播放默认轻音乐" />
+      </div>
+
+      <div class="ds-field">
         <span>更换头像图片</span>
         <label class="ds-upload-btn">
           <span>选择本地图片…</span>
@@ -270,6 +287,7 @@ const initialJson = JSON.stringify(design);
       nickname: 'Rusu',
       greetingSub: '',
       musicTitle: 'Warm Piano',
+      musicUrl: '',
       avatar: '/images/avatar.jpg',
       coverArt: '/images/desk-collage.svg',
       accentColor: '#b85d3b',
@@ -436,6 +454,7 @@ const initialJson = JSON.stringify(design);
       document.querySelectorAll('[data-bind-music]').forEach((el) => {
         el.textContent = state.musicTitle || 'Warm Piano';
       });
+      window.updateHomeMusic?.(state.musicUrl || '', state.musicTitle || 'Warm Piano');
       document.querySelectorAll('[data-bind-avatar]').forEach((img) => {
         img.setAttribute('src', pendingAvatarDataUrl || state.avatar);
       });
@@ -499,6 +518,9 @@ const initialJson = JSON.stringify(design);
       setVal('ds-nickname', state.nickname);
       setVal('ds-sub', state.greetingSub);
       setVal('ds-music-title', state.musicTitle);
+      setVal('ds-music-url', state.musicUrl || '');
+      const musicClearBtn = document.getElementById('ds-music-clear');
+      if (musicClearBtn) musicClearBtn.hidden = !String(state.musicUrl || '').trim();
       if (state.socials) {
         Object.entries(state.socials).forEach(([k, v]) => setVal(`ds-soc-${k}`, v || ''));
       }
@@ -644,6 +666,47 @@ const initialJson = JSON.stringify(design);
     document.getElementById('ds-music-title')?.addEventListener('input', (e) => {
       state.musicTitle = e.target.value;
       applyStateToDOM();
+    });
+    document.getElementById('ds-music-url')?.addEventListener('input', (e) => {
+      state.musicUrl = e.target.value.trim();
+      window.updateHomeMusic?.(state.musicUrl, state.musicTitle || 'Warm Piano');
+      syncControls();
+    });
+    document.getElementById('ds-music-clear')?.addEventListener('click', () => {
+      state.musicUrl = '';
+      window.updateHomeMusic?.('', state.musicTitle || 'Warm Piano');
+      applyStateToDOM();
+      window.showToast?.('已切回默认轻音乐（保存后生效）');
+    });
+    document.getElementById('ds-music-file')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 18 * 1024 * 1024) {
+        window.showToast?.('音频文件请控制在 18MB 以内');
+        e.target.value = '';
+        return;
+      }
+      window.showToast?.('正在上传音乐…');
+      try {
+        const res = await fetch(`/__api/upload-audio?name=${encodeURIComponent(file.name)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': file.type || 'application/octet-stream' },
+          body: file,
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || '上传失败');
+        state.musicUrl = data.url;
+        if (!state.musicTitle || state.musicTitle.trim() === 'Warm Piano') {
+          state.musicTitle = file.name.replace(/\.[^.]+$/, '').trim().slice(0, 40) || '背景音乐';
+        }
+        applyStateToDOM();
+        window.updateHomeMusic?.(state.musicUrl, state.musicTitle);
+        window.showToast?.('音乐已上传，可先点播放试听，记得点「保存到项目」');
+      } catch (err) {
+        window.showToast?.(err instanceof Error ? err.message : '音乐上传失败');
+      } finally {
+        e.target.value = '';
+      }
     });
 
     // Social links inputs

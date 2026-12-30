@@ -26,6 +26,12 @@ const firstShare = hasShare ? SHARE_ITEMS[0] : null;
 const sharePayload = JSON.stringify(SHARE_ITEMS);
 const w = design.widgets;
 const nickname = design.nickname || SITE.author;
+const rawMusicUrl = String((design as { musicUrl?: string }).musicUrl || '').trim();
+const initialMusicUrl = rawMusicUrl
+  ? /^https?:\/\//i.test(rawMusicUrl)
+    ? rawMusicUrl
+    : withBase(rawMusicUrl)
+  : '';
 const socials = design.socials ?? { github: '', bilibili: '', xiaohongshu: '', douyin: '', weibo: '', email: '', wechat: '' };
 const hasAnySocial = Object.values(socials).some((v) => Boolean(String(v || '').trim()));
 const isDev = import.meta.env.DEV;
@@ -369,7 +375,7 @@ const isDev = import.meta.env.DEV;
     </div>
   </section>
 
-  <script is:inline define:vars={{ sharePayload }}>
+  <script is:inline define:vars={{ sharePayload, initialMusicUrl }}>
     (() => {
       const shareItems = JSON.parse(sharePayload || '[]');
       const pad = (n) => String(n).padStart(2, '0');
@@ -481,15 +487,18 @@ const isDev = import.meta.env.DEV;
         });
       }
 
-      // Gentle Web Audio ambient chord loop
+      // Gentle Web Audio ambient chord loop OR custom HTML5 Audio player
       const musicWidget = document.getElementById('music-widget');
       const playBtn = document.getElementById('music-play-btn');
+      const progressWrap = musicWidget?.querySelector('.music-progress');
       const progressBar = document.getElementById('music-progress-bar');
+      let currentMusicUrl = String(initialMusicUrl || '').trim();
+      let audioEl = null;
       let audioCtx = null;
       let chordTimer = null;
       let progressTimer = null;
       let isPlaying = false;
-      let progressPct = 18;
+      let progressPct = currentMusicUrl ? 0 : 18;
       const chords = [
         [261.63, 329.63, 392.0, 493.88],
         [220.0, 261.63, 329.63, 392.0],
@@ -498,8 +507,49 @@ const isDev = import.meta.env.DEV;
       ];
       let chordIdx = 0;
 
+      if (progressBar && currentMusicUrl) {
+        progressBar.style.width = '0%';
+      }
+
+      function ensureAudioEl() {
+        if (audioEl) return audioEl;
+        audioEl = document.createElement('audio');
+        audioEl.preload = 'none';
+        audioEl.loop = true;
+        audioEl.addEventListener('timeupdate', () => {
+          if (!audioEl || !currentMusicUrl || !progressBar) return;
+          if (audioEl.duration && Number.isFinite(audioEl.duration)) {
+            const pct = Math.min(100, Math.max(0, (audioEl.currentTime / audioEl.duration) * 100));
+            progressBar.style.width = `${pct.toFixed(1)}%`;
+          }
+        });
+        audioEl.addEventListener('error', () => {
+          if (!currentMusicUrl) return;
+          isPlaying = false;
+          musicWidget?.classList.remove('is-playing');
+          window.showToast?.('音频加载失败，请检查音乐文件或链接');
+        });
+        return audioEl;
+      }
+
+      function stopAmbient() {
+        clearInterval(chordTimer);
+        clearInterval(progressTimer);
+        chordTimer = null;
+        progressTimer = null;
+      }
+
+      function stopAllMusic() {
+        isPlaying = false;
+        musicWidget?.classList.remove('is-playing');
+        stopAmbient();
+        if (audioEl) {
+          audioEl.pause();
+        }
+      }
+
       function playWarmChord() {
-        if (!audioCtx || !isPlaying) return;
+        if (!audioCtx || !isPlaying || currentMusicUrl) return;
         const freqs = chords[chordIdx % chords.length];
         chordIdx += 1;
         const now = audioCtx.currentTime;
@@ -518,47 +568,154 @@ const isDev = import.meta.env.DEV;
         });
       }
 
-      if (playBtn && musicWidget) {
-        playBtn.addEventListener('click', () => {
-          isPlaying = !isPlaying;
-          musicWidget.classList.toggle('is-playing', isPlaying);
-          if (isPlaying) {
-            try {
-              const Ctor = window.AudioContext || window.webkitAudioContext;
-              if (Ctor) {
-                if (!audioCtx) audioCtx = new Ctor();
-                if (audioCtx.state === 'suspended') audioCtx.resume();
-                playWarmChord();
-                chordTimer = setInterval(playWarmChord, 3400);
-              }
-            } catch {}
-            progressTimer = setInterval(() => {
-              progressPct = progressPct >= 100 ? 0 : progressPct + 1.2;
-              if (progressBar) progressBar.style.width = `${progressPct}%`;
-            }, 300);
-          } else {
-            clearInterval(chordTimer);
-            clearInterval(progressTimer);
-          }
+      window.updateHomeMusic = (rawUrl, title) => {
+        const nextUrl = String(rawUrl || '').trim();
+        if (title) {
+          document.querySelectorAll('[data-bind-music]').forEach((el) => {
+            el.textContent = title;
+          });
+        }
+        if (nextUrl === currentMusicUrl) return;
+        stopAllMusic();
+        currentMusicUrl = nextUrl;
+        if (audioEl) {
+          audioEl.removeAttribute('src');
+          if (currentMusicUrl) audioEl.src = currentMusicUrl;
+          audioEl.load();
+        }
+        progressPct = currentMusicUrl ? 0 : 18;
+        if (progressBar) progressBar.style.width = `${progressPct}%`;
+      };
+
+      if (progressWrap) {
+        progressWrap.addEventListener('click', (e) => {
+          if (!currentMusicUrl || !audioEl || !audioEl.duration || !Number.isFinite(audioEl.duration)) return;
+          const rect = progressWrap.getBoundingClientRect();
+          if (rect.width <= 0) return;
+          const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+          audioEl.currentTime = ratio * audioEl.duration;
+          if (progressBar) progressBar.style.width = `${(ratio * 100).toFixed(1)}%`;
         });
       }
 
-      // Persisted Heart Like button
+      if (playBtn && musicWidget) {
+        playBtn.addEventListener('click', () => {
+          if (isPlaying) {
+            stopAllMusic();
+            return;
+          }
+
+          if (currentMusicUrl) {
+            const el = ensureAudioEl();
+            if (el.getAttribute('src') !== currentMusicUrl) {
+              el.src = currentMusicUrl;
+            }
+            isPlaying = true;
+            musicWidget.classList.add('is-playing');
+            const p = el.play();
+            if (p && typeof p.catch === 'function') {
+              p.catch(() => {
+                isPlaying = false;
+                musicWidget.classList.remove('is-playing');
+                window.showToast?.('音频加载失败，请检查音乐文件或链接');
+              });
+            }
+            return;
+          }
+
+          isPlaying = true;
+          musicWidget.classList.add('is-playing');
+          try {
+            const Ctor = window.AudioContext || window.webkitAudioContext;
+            if (Ctor) {
+              if (!audioCtx) audioCtx = new Ctor();
+              if (audioCtx.state === 'suspended') audioCtx.resume();
+              playWarmChord();
+              chordTimer = setInterval(playWarmChord, 3400);
+            }
+          } catch {}
+          progressTimer = setInterval(() => {
+            progressPct = progressPct >= 100 ? 0 : progressPct + 1.2;
+            if (progressBar) progressBar.style.width = `${progressPct}%`;
+          }, 300);
+        });
+      }
+
+      // Global Visitor-Accumulating Heart Like Counter (Abacus API)
       const likeBtn = document.getElementById('home-like-btn');
       const likeCountEl = document.getElementById('home-like-count');
-      const LIKE_KEY = 'rusu-home-like';
+      const LIKE_INFO_URL = 'https://abacus.jasoncameron.dev/info/rusu.work/home-likes';
+      const LIKE_HIT_URL = 'https://abacus.jasoncameron.dev/hit/rusu.work/home-likes';
+      const LIKED_KEY = 'rusu-home-liked';
+      const COUNT_KEY = 'rusu-home-like-count';
       if (likeBtn && likeCountEl) {
         let liked = false;
-        try { liked = localStorage.getItem(LIKE_KEY) === '1'; } catch {}
-        const sync = () => {
+        let count = 0;
+        let inFlight = false;
+        try {
+          liked = localStorage.getItem(LIKED_KEY) === '1';
+          const cached = parseInt(localStorage.getItem(COUNT_KEY) || '', 10);
+          if (Number.isFinite(cached) && cached >= 0) count = cached;
+        } catch {}
+
+        const renderLike = () => {
           likeBtn.classList.toggle('is-liked', liked);
-          likeCountEl.textContent = liked ? '1' : '0';
+          likeCountEl.textContent = String(count);
         };
-        sync();
+        const popHeart = () => {
+          likeBtn.classList.remove('is-pop');
+          void likeBtn.offsetWidth;
+          likeBtn.classList.add('is-pop');
+        };
+        renderLike();
+
+        fetch(LIKE_INFO_URL, { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (!data) return;
+            if (data.exists && typeof data.value === 'number' && data.value >= 0) {
+              count = Math.max(data.value, liked && count > 0 ? 1 : 0);
+              try { localStorage.setItem(COUNT_KEY, String(count)); } catch {}
+              renderLike();
+            } else if (data.exists === false && !liked) {
+              count = 0;
+              try { localStorage.setItem(COUNT_KEY, '0'); } catch {}
+              renderLike();
+            }
+          })
+          .catch(() => {});
+
         likeBtn.addEventListener('click', () => {
-          liked = !liked;
-          try { localStorage.setItem(LIKE_KEY, liked ? '1' : '0'); } catch {}
-          sync();
+          if (liked) {
+            popHeart();
+            window.showToast?.('已经点过赞啦，谢谢喜欢 ♡');
+            return;
+          }
+          if (inFlight) return;
+          inFlight = true;
+          liked = true;
+          count += 1;
+          try {
+            localStorage.setItem(LIKED_KEY, '1');
+            localStorage.setItem(COUNT_KEY, String(count));
+          } catch {}
+          renderLike();
+          popHeart();
+          window.showToast?.('谢谢你的喜欢 ♡');
+
+          fetch(LIKE_HIT_URL, { cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data) => {
+              if (data && typeof data.value === 'number' && data.value >= 0) {
+                count = data.value;
+                try { localStorage.setItem(COUNT_KEY, String(count)); } catch {}
+                renderLike();
+              }
+            })
+            .catch(() => {})
+            .finally(() => {
+              inFlight = false;
+            });
         });
       }
     })();

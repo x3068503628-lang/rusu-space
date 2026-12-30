@@ -1088,10 +1088,11 @@ button { cursor: pointer; }
 
 .music-progress {
   margin-top: 5px;
-  height: 4px;
+  height: 5px;
   border-radius: 999px;
   background: var(--bg-alt);
   overflow: hidden;
+  cursor: pointer;
 }
 
 .music-progress-bar {
@@ -1140,11 +1141,19 @@ button { cursor: pointer; }
 
 .like-widget:hover { transform: scale(1.07); }
 .like-widget.is-liked svg { fill: var(--rose); }
+.like-widget.is-pop { animation: heartPop 0.36s cubic-bezier(0.22, 1.35, 0.36, 1); }
+
+@keyframes heartPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
 
 .like-badge {
   position: absolute;
   top: -6px;
   right: -12px;
+  min-width: 22px;
   padding: 1px 7px;
   border-radius: 999px;
   background: var(--bg-solid);
@@ -1153,6 +1162,8 @@ button { cursor: pointer; }
   font-size: 0.66rem;
   font-weight: 600;
   color: var(--ink-soft);
+  text-align: center;
+  white-space: nowrap;
 }
 
 /* ---------- Subpage Shell & Serene Empty States ---------- */
@@ -2184,6 +2195,21 @@ button { cursor: pointer; }
 .ds-upload-btn:hover {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+.ds-link-btn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.72rem;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ds-link-btn:hover {
+  text-decoration: underline;
 }
 
 .ds-hint {
