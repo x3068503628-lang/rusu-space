@@ -220,13 +220,27 @@ export function localCmsPlugin() {
 
           const w = payload.widgets && typeof payload.widgets === 'object' ? payload.widgets : {};
           const s = payload.socials && typeof payload.socials === 'object' ? payload.socials : (current.socials || {});
+          const rawPlaylist = Array.isArray(payload.playlist) ? payload.playlist : [];
+          const playlist = rawPlaylist
+            .slice(0, 30)
+            .map((t, i) => {
+              const url = sanitizeUrl(t?.url);
+              if (!url) return null;
+              return {
+                id: sanitizeSlug(t?.id, `track-${i + 1}`),
+                title: String(t?.title || '').trim().slice(0, 48) || `歌曲 ${i + 1}`,
+                url,
+              };
+            })
+            .filter(Boolean);
 
           const sanitized = {
             preset: typeof payload.preset === 'string' ? payload.preset.slice(0, 40) : 'custom',
             nickname: typeof payload.nickname === 'string' ? payload.nickname.trim().slice(0, 32) || 'Rusu' : 'Rusu',
             greetingSub: typeof payload.greetingSub === 'string' ? payload.greetingSub.trim().slice(0, 80) : '',
             musicTitle: typeof payload.musicTitle === 'string' ? payload.musicTitle.trim().slice(0, 40) || 'Warm Piano' : 'Warm Piano',
-            musicUrl: sanitizeUrl(payload.musicUrl),
+            musicUrl: playlist.length > 0 ? playlist[0].url : sanitizeUrl(payload.musicUrl),
+            playlist,
             avatar: avatarPath,
             coverArt: coverPath,
             accentColor: cleanHex(payload.accentColor, '#b85d3b'),

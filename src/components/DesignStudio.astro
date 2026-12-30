@@ -5,6 +5,7 @@ interface DesignConfig {
   greetingSub: string;
   musicTitle: string;
   musicUrl?: string;
+  playlist?: { id: string; title: string; url: string }[];
   avatar: string;
   coverArt: string;
   accentColor: string;
@@ -200,24 +201,27 @@ const initialJson = JSON.stringify(design);
       </label>
 
       <label class="ds-field">
-        <span>播放器名称</span>
+        <span>默认播放器名称（无歌单时显示）</span>
         <input type="text" id="ds-music-title" class="ds-input" maxlength="40" placeholder="例如：Warm Piano" />
       </label>
 
       <div class="ds-field">
-        <span>背景音乐</span>
-        <label class="ds-upload-btn">
-          <span>上传本地音乐（MP3 / M4A，18MB 内）…</span>
-          <input type="file" id="ds-music-file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac" hidden />
-        </label>
-      </div>
-
-      <div class="ds-field">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <span>音乐地址（上传后自动填入，或填直链）</span>
-          <button type="button" id="ds-music-clear" class="ds-link-btn" hidden>恢复默认轻音乐</button>
+          <span>背景音乐歌单</span>
+          <span class="ds-playlist-count" id="ds-playlist-count">0 首</span>
         </div>
-        <input type="text" id="ds-music-url" class="ds-input" placeholder="留空则播放默认轻音乐" />
+        <label class="ds-upload-btn">
+          <span>+ 批量上传本地音乐（可一次多选 MP3 / M4A）…</span>
+          <input type="file" id="ds-music-files" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac" multiple hidden />
+        </label>
+        <div id="ds-playlist-list" class="ds-playlist-list"></div>
+        <div class="ds-link-add-row">
+          <input type="url" id="ds-music-link-input" class="ds-input" placeholder="或粘贴 .mp3 / .m4a 音频直链" />
+          <button type="button" id="ds-music-link-add" class="ds-btn" style="flex:0 0 auto;height:36px;padding:0 12px;">添加</button>
+        </div>
+        <p class="ds-hint" style="margin-top:0;">
+          添加 2 首以上时，首页播放器会自动显示上一首 / 下一首按钮，访客可自由切歌并自动连播；记得点底部「保存到项目」。
+        </p>
       </div>
 
       <div class="ds-field">
@@ -288,6 +292,7 @@ const initialJson = JSON.stringify(design);
       greetingSub: '',
       musicTitle: 'Warm Piano',
       musicUrl: '',
+      playlist: [],
       avatar: '/images/avatar.jpg',
       coverArt: '/images/desk-collage.svg',
       accentColor: '#b85d3b',
@@ -378,12 +383,29 @@ const initialJson = JSON.stringify(design);
       },
     ];
 
+    const isBlockedMusicPage = (url) =>
+      /music\.163\.com\/(#\/)?song|y\.qq\.com|kugou\.com|kuwo\.cn|bilibili\.com/i.test(String(url || ''));
+
     let state;
     try {
       const parsed = JSON.parse(initialJson);
+      let initPlaylist = [];
+      if (Array.isArray(parsed.playlist)) {
+        initPlaylist = parsed.playlist
+          .filter((t) => t && t.url && !isBlockedMusicPage(t.url))
+          .map((t, i) => ({
+            id: t.id || `track-${i + 1}`,
+            title: String(t.title || `歌曲 ${i + 1}`),
+            url: String(t.url),
+          }));
+      } else if (parsed.musicUrl && !isBlockedMusicPage(parsed.musicUrl)) {
+        initPlaylist = [{ id: 'track-1', title: parsed.musicTitle || '歌曲 1', url: String(parsed.musicUrl) }];
+      }
       state = {
         ...DEFAULT_STATE,
         ...parsed,
+        playlist: initPlaylist,
+        musicUrl: initPlaylist[0]?.url || '',
         orbColors: Array.isArray(parsed.orbColors) && parsed.orbColors.length === 4
           ? [...parsed.orbColors]
           : [...DEFAULT_STATE.orbColors],
@@ -451,10 +473,12 @@ const initialJson = JSON.stringify(design);
         el.textContent = state.greetingSub || '';
         el.hidden = !state.greetingSub;
       });
-      document.querySelectorAll('[data-bind-music]').forEach((el) => {
-        el.textContent = state.musicTitle || 'Warm Piano';
-      });
-      window.updateHomeMusic?.(state.musicUrl || '', state.musicTitle || 'Warm Piano');
+      if (!Array.isArray(state.playlist) || state.playlist.length === 0) {
+        document.querySelectorAll('[data-bind-music]').forEach((el) => {
+          el.textContent = state.musicTitle || 'Warm Piano';
+        });
+      }
+      window.updateHomePlaylist?.(state.playlist || [], state.musicTitle || 'Warm Piano');
       document.querySelectorAll('[data-bind-avatar]').forEach((img) => {
         img.setAttribute('src', pendingAvatarDataUrl || state.avatar);
       });
@@ -518,9 +542,7 @@ const initialJson = JSON.stringify(design);
       setVal('ds-nickname', state.nickname);
       setVal('ds-sub', state.greetingSub);
       setVal('ds-music-title', state.musicTitle);
-      setVal('ds-music-url', state.musicUrl || '');
-      const musicClearBtn = document.getElementById('ds-music-clear');
-      if (musicClearBtn) musicClearBtn.hidden = !String(state.musicUrl || '').trim();
+      renderPlaylist();
       if (state.socials) {
         Object.entries(state.socials).forEach(([k, v]) => setVal(`ds-soc-${k}`, v || ''));
       }
@@ -663,49 +685,180 @@ const initialJson = JSON.stringify(design);
       state.greetingSub = e.target.value;
       applyStateToDOM();
     });
+    const escAttr = (str) =>
+      String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    function renderPlaylist() {
+      const listEl = document.getElementById('ds-playlist-list');
+      const countEl = document.getElementById('ds-playlist-count');
+      const tracks = Array.isArray(state.playlist) ? state.playlist : [];
+      if (countEl) countEl.textContent = `${tracks.length} 首`;
+      if (!listEl) return;
+      if (tracks.length === 0) {
+        listEl.innerHTML = '<div class="ds-playlist-empty">当前为内置轻音乐，上传多首歌后访客即可自由切歌</div>';
+        return;
+      }
+      listEl.innerHTML = tracks
+        .map(
+          (t, i) => `
+          <div class="ds-track-row" data-track-idx="${i}">
+            <input type="text" class="ds-track-title" data-track-title="${i}" maxlength="48" value="${escAttr(t.title)}" aria-label="歌曲名称" />
+            <div class="ds-track-actions">
+              <button type="button" class="ds-track-btn" data-track-play="${i}" title="试听这首">▶</button>
+              <button type="button" class="ds-track-btn" data-track-up="${i}" title="上移" ${i === 0 ? 'disabled' : ''}>↑</button>
+              <button type="button" class="ds-track-btn" data-track-down="${i}" title="下移" ${i === tracks.length - 1 ? 'disabled' : ''}>↓</button>
+              <button type="button" class="ds-track-btn is-danger" data-track-del="${i}" title="移除">×</button>
+            </div>
+          </div>`
+        )
+        .join('');
+    }
+
+    function syncPlaylistState() {
+      state.musicUrl = state.playlist[0]?.url || '';
+      renderPlaylist();
+      window.updateHomePlaylist?.(state.playlist, state.musicTitle || 'Warm Piano');
+    }
+
     document.getElementById('ds-music-title')?.addEventListener('input', (e) => {
       state.musicTitle = e.target.value;
-      applyStateToDOM();
+      if (state.playlist.length === 0) {
+        document.querySelectorAll('[data-bind-music]').forEach((el) => {
+          el.textContent = state.musicTitle || 'Warm Piano';
+        });
+      }
+      window.updateHomePlaylist?.(state.playlist, state.musicTitle || 'Warm Piano');
     });
-    document.getElementById('ds-music-url')?.addEventListener('input', (e) => {
-      state.musicUrl = e.target.value.trim();
-      window.updateHomeMusic?.(state.musicUrl, state.musicTitle || 'Warm Piano');
-      syncControls();
+
+    // Playlist item interactions (rename, preview, reorder, delete)
+    document.getElementById('ds-playlist-list')?.addEventListener('input', (e) => {
+      const input = e.target.closest('[data-track-title]');
+      if (!input) return;
+      const idx = Number(input.getAttribute('data-track-title'));
+      if (state.playlist[idx]) {
+        state.playlist[idx].title = input.value;
+        window.updateHomePlaylist?.(state.playlist, state.musicTitle || 'Warm Piano');
+      }
     });
-    document.getElementById('ds-music-clear')?.addEventListener('click', () => {
-      state.musicUrl = '';
-      window.updateHomeMusic?.('', state.musicTitle || 'Warm Piano');
-      applyStateToDOM();
-      window.showToast?.('已切回默认轻音乐（保存后生效）');
+
+    document.getElementById('ds-playlist-list')?.addEventListener('click', (e) => {
+      const playBtn = e.target.closest('[data-track-play]');
+      if (playBtn) {
+        const idx = Number(playBtn.getAttribute('data-track-play'));
+        window.updateHomePlaylist?.(state.playlist, state.musicTitle || 'Warm Piano');
+        window.playHomeTrack?.(idx);
+        return;
+      }
+      const upBtn = e.target.closest('[data-track-up]');
+      if (upBtn) {
+        const idx = Number(upBtn.getAttribute('data-track-up'));
+        if (idx > 0) {
+          [state.playlist[idx - 1], state.playlist[idx]] = [state.playlist[idx], state.playlist[idx - 1]];
+          syncPlaylistState();
+        }
+        return;
+      }
+      const downBtn = e.target.closest('[data-track-down]');
+      if (downBtn) {
+        const idx = Number(downBtn.getAttribute('data-track-down'));
+        if (idx < state.playlist.length - 1) {
+          [state.playlist[idx], state.playlist[idx + 1]] = [state.playlist[idx + 1], state.playlist[idx]];
+          syncPlaylistState();
+        }
+        return;
+      }
+      const delBtn = e.target.closest('[data-track-del]');
+      if (delBtn) {
+        const idx = Number(delBtn.getAttribute('data-track-del'));
+        state.playlist.splice(idx, 1);
+        syncPlaylistState();
+        window.showToast?.('已移除歌曲（保存后生效）');
+      }
     });
-    document.getElementById('ds-music-file')?.addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      if (file.size > 18 * 1024 * 1024) {
-        window.showToast?.('音频文件请控制在 18MB 以内');
+
+    // Direct audio link adder with NetEase/QQ webpage guard
+    document.getElementById('ds-music-link-add')?.addEventListener('click', () => {
+      const input = document.getElementById('ds-music-link-input');
+      const raw = String(input?.value || '').trim();
+      if (!raw) return window.showToast?.('请先粘贴音频直链');
+      if (isBlockedMusicPage(raw)) {
+        window.showToast?.('网易云/QQ音乐网页链接无法直接播放，请上传本地 MP3/M4A 音频文件');
+        return;
+      }
+      if (!/^https?:\/\//i.test(raw) && !raw.startsWith('/')) {
+        window.showToast?.('请输入以 https:// 或 / 开头的音频直链');
+        return;
+      }
+      if (state.playlist.length >= 30) {
+        window.showToast?.('歌单最多支持 30 首歌曲');
+        return;
+      }
+      let guessTitle = `歌曲 ${state.playlist.length + 1}`;
+      try {
+        const lastSeg = decodeURIComponent(raw.split('?')[0].split('/').pop() || '');
+        const clean = lastSeg.replace(/\.[^.]+$/, '').trim();
+        if (clean) guessTitle = clean.slice(0, 48);
+      } catch {}
+      state.playlist.push({
+        id: `track-${Date.now()}`,
+        title: guessTitle,
+        url: raw,
+      });
+      if (input) input.value = '';
+      syncPlaylistState();
+      window.showToast?.('已添加到歌单，记得点「保存到项目」');
+    });
+
+    // Batch local audio upload
+    document.getElementById('ds-music-files')?.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+      const remaining = 30 - state.playlist.length;
+      if (remaining <= 0) {
+        window.showToast?.('歌单最多支持 30 首歌曲');
         e.target.value = '';
         return;
       }
-      window.showToast?.('正在上传音乐…');
-      try {
-        const res = await fetch(`/__api/upload-audio?name=${encodeURIComponent(file.name)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': file.type || 'application/octet-stream' },
-          body: file,
-        });
-        const data = await res.json();
-        if (!res.ok || !data.ok) throw new Error(data.error || '上传失败');
-        state.musicUrl = data.url;
-        if (!state.musicTitle || state.musicTitle.trim() === 'Warm Piano') {
-          state.musicTitle = file.name.replace(/\.[^.]+$/, '').trim().slice(0, 40) || '背景音乐';
+      const batch = files.slice(0, remaining);
+      window.showToast?.(`正在上传 ${batch.length} 首音乐…`);
+      let added = 0;
+      let failed = 0;
+      for (let i = 0; i < batch.length; i++) {
+        const file = batch[i];
+        if (file.size > 18 * 1024 * 1024) {
+          failed += 1;
+          continue;
         }
-        applyStateToDOM();
-        window.updateHomeMusic?.(state.musicUrl, state.musicTitle);
-        window.showToast?.('音乐已上传，可先点播放试听，记得点「保存到项目」');
-      } catch (err) {
-        window.showToast?.(err instanceof Error ? err.message : '音乐上传失败');
-      } finally {
-        e.target.value = '';
+        try {
+          const res = await fetch(`/__api/upload-audio?name=${encodeURIComponent(file.name)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': file.type || 'application/octet-stream' },
+            body: file,
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || '上传失败');
+          const title = file.name.replace(/\.[^.]+$/, '').trim().slice(0, 48) || `歌曲 ${state.playlist.length + 1}`;
+          state.playlist.push({
+            id: `track-${Date.now()}-${i}`,
+            title,
+            url: data.url,
+          });
+          added += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+      e.target.value = '';
+      if (added > 0) {
+        syncPlaylistState();
+        const suffix = failed > 0 ? `（${failed} 首超过 18MB 或格式不支持）` : '';
+        window.showToast?.(`已添加 ${added} 首歌曲${suffix}，记得点「保存到项目」`);
+      } else {
+        window.showToast?.('上传失败，请确认文件为 18MB 以内的 MP3/M4A/WAV');
       }
     });
 

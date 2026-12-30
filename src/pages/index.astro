@@ -26,12 +26,25 @@ const firstShare = hasShare ? SHARE_ITEMS[0] : null;
 const sharePayload = JSON.stringify(SHARE_ITEMS);
 const w = design.widgets;
 const nickname = design.nickname || SITE.author;
+const defaultMusicTitle = design.musicTitle || SITE.musicTitle;
+const rawPlaylist = Array.isArray((design as { playlist?: { id: string; title: string; url: string }[] }).playlist)
+  ? ((design as { playlist?: { id: string; title: string; url: string }[] }).playlist ?? [])
+  : [];
 const rawMusicUrl = String((design as { musicUrl?: string }).musicUrl || '').trim();
-const initialMusicUrl = rawMusicUrl
-  ? /^https?:\/\//i.test(rawMusicUrl)
-    ? rawMusicUrl
-    : withBase(rawMusicUrl)
-  : '';
+const resolveAudioUrl = (u: string) => (/^https?:\/\//i.test(u) ? u : withBase(u));
+const initialPlaylist = (
+  rawPlaylist.length > 0
+    ? rawPlaylist
+    : rawMusicUrl
+      ? [{ id: 'track-1', title: defaultMusicTitle, url: rawMusicUrl }]
+      : []
+)
+  .filter((t) => Boolean(t && String(t.url || '').trim()))
+  .map((t, i) => ({
+    id: t.id || `track-${i + 1}`,
+    title: String(t.title || defaultMusicTitle).trim() || defaultMusicTitle,
+    url: resolveAudioUrl(String(t.url).trim()),
+  }));
 const socials = design.socials ?? { github: '', bilibili: '', xiaohongshu: '', douyin: '', weibo: '', email: '', wechat: '' };
 const hasAnySocial = Object.values(socials).some((v) => Boolean(String(v || '').trim()));
 const isDev = import.meta.env.DEV;
@@ -337,25 +350,58 @@ const isDev = import.meta.env.DEV;
             </svg>
           </div>
           <div class="music-meta">
-            <div class="music-title" data-bind-music>{design.musicTitle || SITE.musicTitle}</div>
-            <div class="music-progress">
+            <div class="music-title-row">
+              <div class="music-title" data-bind-music>{initialPlaylist[0]?.title || defaultMusicTitle}</div>
+              <span class="music-index-badge" id="music-index-badge" hidden={initialPlaylist.length <= 1}>
+                1/{initialPlaylist.length || 1}
+              </span>
+            </div>
+            <div class="music-progress" title="点击进度条可快进/回退">
               <div class="music-progress-bar" id="music-progress-bar"></div>
             </div>
           </div>
-          <button
-            type="button"
-            class="music-play-btn"
-            id="music-play-btn"
-            aria-label="播放或暂停环境音"
-          >
-            <svg class="icon-play" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <polygon points="6 4 20 12 6 20 6 4"></polygon>
-            </svg>
-            <svg class="icon-pause" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <rect x="6" y="4" width="4" height="16" rx="1"></rect>
-              <rect x="14" y="4" width="4" height="16" rx="1"></rect>
-            </svg>
-          </button>
+          <div class="music-controls">
+            <button
+              type="button"
+              class="music-step-btn"
+              id="music-prev-btn"
+              aria-label="上一首"
+              title="上一首"
+              hidden={initialPlaylist.length <= 1}
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="4" y="5" width="3" height="14" rx="1"></rect>
+                <polygon points="20 5 8 12 20 19 20 5"></polygon>
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="music-play-btn"
+              id="music-play-btn"
+              aria-label="播放或暂停音乐"
+            >
+              <svg class="icon-play" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="6 4 20 12 6 20 6 4"></polygon>
+              </svg>
+              <svg class="icon-pause" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="music-step-btn"
+              id="music-next-btn"
+              aria-label="下一首"
+              title="下一首"
+              hidden={initialPlaylist.length <= 1}
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="4 5 16 12 4 19 4 5"></polygon>
+                <rect x="17" y="5" width="3" height="14" rx="1"></rect>
+              </svg>
+            </button>
+          </div>
         </div>
 
         <button
@@ -375,7 +421,7 @@ const isDev = import.meta.env.DEV;
     </div>
   </section>
 
-  <script is:inline define:vars={{ sharePayload, initialMusicUrl }}>
+  <script is:inline define:vars={{ sharePayload, initialPlaylist, defaultMusicTitle }}>
     (() => {
       const shareItems = JSON.parse(sharePayload || '[]');
       const pad = (n) => String(n).padStart(2, '0');
@@ -487,18 +533,24 @@ const isDev = import.meta.env.DEV;
         });
       }
 
-      // Gentle Web Audio ambient chord loop OR custom HTML5 Audio player
+      // Multi-track HTML5 Audio Playlist Player OR built-in gentle Web Audio chords
       const musicWidget = document.getElementById('music-widget');
       const playBtn = document.getElementById('music-play-btn');
+      const prevBtn = document.getElementById('music-prev-btn');
+      const nextBtn = document.getElementById('music-next-btn');
+      const indexBadge = document.getElementById('music-index-badge');
       const progressWrap = musicWidget?.querySelector('.music-progress');
       const progressBar = document.getElementById('music-progress-bar');
-      let currentMusicUrl = String(initialMusicUrl || '').trim();
+
+      let playlist = Array.isArray(initialPlaylist) ? initialPlaylist.map((t) => ({ ...t })) : [];
+      let fallbackTitle = String(defaultMusicTitle || 'Warm Piano');
+      let trackIdx = 0;
       let audioEl = null;
       let audioCtx = null;
       let chordTimer = null;
       let progressTimer = null;
       let isPlaying = false;
-      let progressPct = currentMusicUrl ? 0 : 18;
+      let progressPct = playlist.length > 0 ? 0 : 18;
       const chords = [
         [261.63, 329.63, 392.0, 493.88],
         [220.0, 261.63, 329.63, 392.0],
@@ -507,24 +559,50 @@ const isDev = import.meta.env.DEV;
       ];
       let chordIdx = 0;
 
-      if (progressBar && currentMusicUrl) {
+      const currentTrack = () => (playlist.length > 0 ? playlist[trackIdx % playlist.length] : null);
+
+      function syncPlaylistUI() {
+        const hasMulti = playlist.length > 1;
+        const active = currentTrack();
+        const displayTitle = active ? active.title : fallbackTitle;
+        document.querySelectorAll('[data-bind-music]').forEach((el) => {
+          el.textContent = displayTitle || fallbackTitle;
+        });
+        if (prevBtn) prevBtn.hidden = !hasMulti;
+        if (nextBtn) nextBtn.hidden = !hasMulti;
+        if (indexBadge) {
+          indexBadge.hidden = !hasMulti;
+          if (hasMulti) indexBadge.textContent = `${trackIdx + 1}/${playlist.length}`;
+        }
+        if (audioEl) {
+          audioEl.loop = playlist.length <= 1;
+        }
+      }
+
+      if (progressBar && playlist.length > 0) {
         progressBar.style.width = '0%';
       }
+      syncPlaylistUI();
 
       function ensureAudioEl() {
         if (audioEl) return audioEl;
         audioEl = document.createElement('audio');
         audioEl.preload = 'none';
-        audioEl.loop = true;
+        audioEl.loop = playlist.length <= 1;
         audioEl.addEventListener('timeupdate', () => {
-          if (!audioEl || !currentMusicUrl || !progressBar) return;
+          if (!audioEl || playlist.length === 0 || !progressBar) return;
           if (audioEl.duration && Number.isFinite(audioEl.duration)) {
             const pct = Math.min(100, Math.max(0, (audioEl.currentTime / audioEl.duration) * 100));
             progressBar.style.width = `${pct.toFixed(1)}%`;
           }
         });
+        audioEl.addEventListener('ended', () => {
+          if (playlist.length > 1) {
+            switchTrack((trackIdx + 1) % playlist.length, true, false);
+          }
+        });
         audioEl.addEventListener('error', () => {
-          if (!currentMusicUrl) return;
+          if (playlist.length === 0) return;
           isPlaying = false;
           musicWidget?.classList.remove('is-playing');
           window.showToast?.('音频加载失败，请检查音乐文件或链接');
@@ -543,13 +621,50 @@ const isDev = import.meta.env.DEV;
         isPlaying = false;
         musicWidget?.classList.remove('is-playing');
         stopAmbient();
-        if (audioEl) {
-          audioEl.pause();
+        if (audioEl) audioEl.pause();
+      }
+
+      function playCurrentAudio() {
+        const track = currentTrack();
+        if (!track) return;
+        const el = ensureAudioEl();
+        el.loop = playlist.length <= 1;
+        if (el.getAttribute('src') !== track.url) {
+          el.src = track.url;
+        }
+        isPlaying = true;
+        musicWidget?.classList.add('is-playing');
+        const p = el.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            isPlaying = false;
+            musicWidget?.classList.remove('is-playing');
+            window.showToast?.('音频加载失败，请检查音乐文件或链接');
+          });
         }
       }
 
+      function switchTrack(nextIndex, autoPlay, showToastMsg = true) {
+        if (playlist.length === 0) return;
+        stopAmbient();
+        trackIdx = ((nextIndex % playlist.length) + playlist.length) % playlist.length;
+        const track = currentTrack();
+        syncPlaylistUI();
+        progressPct = 0;
+        if (progressBar) progressBar.style.width = '0%';
+        if (audioEl) {
+          audioEl.pause();
+          audioEl.src = track.url;
+          audioEl.currentTime = 0;
+        }
+        if (showToastMsg && track) {
+          window.showToast?.(`正在播放：${track.title} (${trackIdx + 1}/${playlist.length})`);
+        }
+        if (autoPlay) playCurrentAudio();
+      }
+
       function playWarmChord() {
-        if (!audioCtx || !isPlaying || currentMusicUrl) return;
+        if (!audioCtx || !isPlaying || playlist.length > 0) return;
         const freqs = chords[chordIdx % chords.length];
         chordIdx += 1;
         const now = audioCtx.currentTime;
@@ -568,28 +683,51 @@ const isDev = import.meta.env.DEV;
         });
       }
 
-      window.updateHomeMusic = (rawUrl, title) => {
-        const nextUrl = String(rawUrl || '').trim();
-        if (title) {
-          document.querySelectorAll('[data-bind-music]').forEach((el) => {
-            el.textContent = title;
-          });
+      window.updateHomePlaylist = (tracks, nextFallbackTitle) => {
+        if (typeof nextFallbackTitle === 'string' && nextFallbackTitle.trim()) {
+          fallbackTitle = nextFallbackTitle.trim();
         }
-        if (nextUrl === currentMusicUrl) return;
-        stopAllMusic();
-        currentMusicUrl = nextUrl;
-        if (audioEl) {
-          audioEl.removeAttribute('src');
-          if (currentMusicUrl) audioEl.src = currentMusicUrl;
-          audioEl.load();
+        const prevUrl = currentTrack()?.url || '';
+        const cleaned = Array.isArray(tracks)
+          ? tracks.filter((t) => t && String(t.url || '').trim()).map((t, i) => ({
+              id: t.id || `track-${i + 1}`,
+              title: String(t.title || `歌曲 ${i + 1}`).trim() || `歌曲 ${i + 1}`,
+              url: String(t.url).trim(),
+            }))
+          : [];
+        playlist = cleaned;
+        if (playlist.length === 0) {
+          stopAllMusic();
+          trackIdx = 0;
+          progressPct = 18;
+          if (progressBar) progressBar.style.width = '18%';
+          syncPlaylistUI();
+          return;
         }
-        progressPct = currentMusicUrl ? 0 : 18;
-        if (progressBar) progressBar.style.width = `${progressPct}%`;
+        const keptIdx = prevUrl ? playlist.findIndex((t) => t.url === prevUrl) : -1;
+        if (keptIdx >= 0) {
+          trackIdx = keptIdx;
+        } else {
+          stopAllMusic();
+          trackIdx = 0;
+          progressPct = 0;
+          if (progressBar) progressBar.style.width = '0%';
+          if (audioEl) audioEl.removeAttribute('src');
+        }
+        syncPlaylistUI();
       };
+
+      window.playHomeTrack = (idx) => {
+        if (playlist.length === 0) return;
+        switchTrack(Number(idx) || 0, true, true);
+      };
+
+      prevBtn?.addEventListener('click', () => switchTrack(trackIdx - 1, true, true));
+      nextBtn?.addEventListener('click', () => switchTrack(trackIdx + 1, true, true));
 
       if (progressWrap) {
         progressWrap.addEventListener('click', (e) => {
-          if (!currentMusicUrl || !audioEl || !audioEl.duration || !Number.isFinite(audioEl.duration)) return;
+          if (playlist.length === 0 || !audioEl || !audioEl.duration || !Number.isFinite(audioEl.duration)) return;
           const rect = progressWrap.getBoundingClientRect();
           if (rect.width <= 0) return;
           const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
@@ -605,21 +743,8 @@ const isDev = import.meta.env.DEV;
             return;
           }
 
-          if (currentMusicUrl) {
-            const el = ensureAudioEl();
-            if (el.getAttribute('src') !== currentMusicUrl) {
-              el.src = currentMusicUrl;
-            }
-            isPlaying = true;
-            musicWidget.classList.add('is-playing');
-            const p = el.play();
-            if (p && typeof p.catch === 'function') {
-              p.catch(() => {
-                isPlaying = false;
-                musicWidget.classList.remove('is-playing');
-                window.showToast?.('音频加载失败，请检查音乐文件或链接');
-              });
-            }
+          if (playlist.length > 0) {
+            playCurrentAudio();
             return;
           }
 
